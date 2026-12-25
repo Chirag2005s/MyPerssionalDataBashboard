@@ -65,11 +65,11 @@ const MainContent = () => {
 
       {/* Main Page Body */}
       <main
-        className={`pt-24 px-4 sm:px-8 pb-12 transition-all duration-300 ${
+        className={`pt-24 px-4 sm:px-6 lg:px-8 pb-8 transition-all duration-300 ${
           isSidebarCollapsed ? 'ml-20' : 'ml-64'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto">
+        <div className="w-full mx-auto">
           {loadingUser ? (
             <div className="flex items-center justify-center min-h-[60vh] text-sm text-slate-400">
               Loading your workspace...

@@ -299,9 +299,9 @@ export const DashboardPage = () => {
       </div>
 
       {/* 3. Main Bento Dashboard 3-Column Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 xl:gap-6 items-stretch">
         {/* LEFT COLUMN: Today's Schedule & Project Progress (4 Cols) */}
-        <div className="lg:col-span-4 space-y-5">
+        <div className="lg:col-span-4 flex flex-col gap-5 xl:gap-6">
           {/* Today's Schedule Card */}
           <div className="p-5 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg">
             <div className="flex items-center justify-between pb-4 border-b border-[#1b2234]">
@@ -375,7 +375,7 @@ export const DashboardPage = () => {
           </div>
 
           {/* Project Progress Card */}
-          <div className="p-5 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg">
+          <div className="p-5 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg flex-1 flex flex-col">
             <div className="flex items-center justify-between pb-4 border-b border-[#1b2234]">
               <div className="flex items-center gap-2">
                 <FolderGit2 className="w-4 h-4 text-purple-400" />
@@ -427,7 +427,7 @@ export const DashboardPage = () => {
         </div>
 
         {/* MIDDLE COLUMN: Weekly Productivity, Focus Time & Recent Tasks (5 Cols) */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5 flex flex-col gap-5 xl:gap-6">
           {/* Weekly Productivity Bar Chart Card */}
           <div className="p-5 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg">
             <div className="flex items-center justify-between pb-3">
@@ -558,7 +558,7 @@ export const DashboardPage = () => {
           </div>
 
           {/* Recent Tasks Card */}
-          <div className="p-5 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg">
+          <div className="p-5 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg flex-1 flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-[#1b2234]">
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-4 h-4 text-blue-400" />
@@ -643,7 +643,7 @@ export const DashboardPage = () => {
         </div>
 
         {/* RIGHT COLUMN: Mini Calendar, Quick Add & Upcoming Reminders (3 Cols) */}
-        <div className="lg:col-span-3 space-y-5">
+        <div className="lg:col-span-3 flex flex-col gap-5 xl:gap-6">
           {/* Mini Calendar Widget */}
           <div className="p-4 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg">
             <div className="flex items-center justify-between pb-3">
@@ -746,7 +746,7 @@ export const DashboardPage = () => {
           </div>
 
           {/* Upcoming Reminders Widget */}
-          <div className="p-4 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg">
+          <div className="p-4 rounded-2xl bg-[#111828] border border-[#1e273d] shadow-lg flex-1 flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-[#1b2234]">
               <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-indigo-400" />
