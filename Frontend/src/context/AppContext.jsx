@@ -144,7 +144,7 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const logout = async () => {
+  const logout = useCallback(async (reason) => {
     try {
       await api.auth.logout();
     } catch (err) {
@@ -153,8 +153,50 @@ export const AppProvider = ({ children }) => {
     localStorage.removeItem('devflow_token');
     setToken(null);
     setUser(null);
-    addToast('Logged out successfully', 'info');
-  };
+    addToast(
+      typeof reason === 'string' && reason
+        ? reason
+        : 'Logged out successfully',
+      'info'
+    );
+  }, [addToast]);
+
+  // Auto logout after 15 minutes of inactivity
+  useEffect(() => {
+    if (!user) return;
+
+    const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+    let inactivityTimer;
+
+    const resetTimer = () => {
+      clearTimeout(inactivityTimer);
+      inactivityTimer = setTimeout(() => {
+        logout('Logged out automatically due to 15 minutes of inactivity');
+      }, INACTIVITY_TIMEOUT_MS);
+    };
+
+    const activityEvents = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'click',
+    ];
+
+    activityEvents.forEach((eventName) => {
+      window.addEventListener(eventName, resetTimer, { passive: true });
+    });
+
+    resetTimer();
+
+    return () => {
+      clearTimeout(inactivityTimer);
+      activityEvents.forEach((eventName) => {
+        window.removeEventListener(eventName, resetTimer);
+      });
+    };
+  }, [user, logout]);
 
   const isAdmin = Boolean(
     user?.isAdmin || user?.role === 'Admin' || user?.role === 'System Administrator'
