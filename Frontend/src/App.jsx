@@ -22,7 +22,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
 const MainContent = () => {
-  const { currentPage, isSidebarCollapsed } = useApp();
+  const { currentPage, isSidebarCollapsed, loadingUser } = useApp();
 
   const renderPage = () => {
     switch (currentPage) {
@@ -69,7 +69,15 @@ const MainContent = () => {
           isSidebarCollapsed ? 'ml-20' : 'ml-64'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto">{renderPage()}</div>
+        <div className="max-w-[1440px] mx-auto">
+          {loadingUser ? (
+            <div className="flex items-center justify-center min-h-[60vh] text-sm text-slate-400">
+              Loading your workspace...
+            </div>
+          ) : (
+            renderPage()
+          )}
+        </div>
       </main>
 
       {/* Global Utilities & Modals */}

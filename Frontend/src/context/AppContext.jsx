@@ -73,6 +73,7 @@ export const AppProvider = ({ children }) => {
           const res = await api.auth.getMe();
           if (res?.user) {
             setUser(res.user);
+            triggerRefresh();
           }
         } else {
           // Auto login to demo account Rahul Sharma to seamlessly match the screenshot!
@@ -81,6 +82,7 @@ export const AppProvider = ({ children }) => {
             localStorage.setItem('devflow_token', demoRes.token);
             setToken(demoRes.token);
             setUser(demoRes.user);
+            triggerRefresh();
           }
         }
       } catch (err) {
@@ -91,6 +93,7 @@ export const AppProvider = ({ children }) => {
             localStorage.setItem('devflow_token', demoRes.token);
             setToken(demoRes.token);
             setUser(demoRes.user);
+            triggerRefresh();
           }
         } catch (e) {
           console.error('Demo auto-login failed:', e.message);
@@ -101,7 +104,7 @@ export const AppProvider = ({ children }) => {
     };
 
     initAuth();
-  }, []);
+  }, [triggerRefresh]);
 
   const login = async (email, password) => {
     try {
