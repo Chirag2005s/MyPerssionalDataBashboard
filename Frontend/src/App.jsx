@@ -20,9 +20,10 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { LoginPage } from './pages/LoginPage';
 
 const MainContent = () => {
-  const { currentPage, isSidebarCollapsed, loadingUser } = useApp();
+  const { currentPage, isSidebarCollapsed, loadingUser, user } = useApp();
 
   const renderPage = () => {
     switch (currentPage) {
@@ -54,6 +55,23 @@ const MainContent = () => {
         return <DashboardPage />;
     }
   };
+
+  if (loadingUser) {
+    return (
+      <div className="min-h-[100dvh] bg-[#0a0e17] text-slate-300 flex items-center justify-center p-6 text-sm">
+        Loading your workspace...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <LoginPage />
+        <ToastContainer />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#0a0e17] text-slate-100 flex flex-col font-sans transition-all duration-300">

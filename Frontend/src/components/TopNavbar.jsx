@@ -56,14 +56,6 @@ export const TopNavbar = () => {
 
       {/* Right Action Icons & Profile */}
       <div className="flex items-center gap-3 sm:gap-4 ml-6">
-        {/* Switch / Add User Quick Button */}
-        <button
-          onClick={() => setAuthModalOpen(true)}
-          className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#151f33] hover:bg-[#1a263e] border border-slate-700/70 text-slate-200 text-xs font-semibold transition-all shadow-sm"
-        >
-          <span>Switch / Add User</span>
-        </button>
-
         {/* AI Quick Button */}
         <button
           onClick={() => setAiModalOpen(true)}

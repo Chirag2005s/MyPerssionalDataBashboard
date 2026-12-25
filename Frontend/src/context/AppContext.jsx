@@ -64,7 +64,7 @@ export const AppProvider = ({ children }) => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Initial user auth load or auto demo seed
+  // Initial user auth load
   useEffect(() => {
     const initAuth = async () => {
       setLoadingUser(true);
@@ -74,30 +74,17 @@ export const AppProvider = ({ children }) => {
           if (res?.user) {
             setUser(res.user);
             triggerRefresh();
-          }
-        } else {
-          // Auto login to demo account Rahul Sharma to seamlessly match the screenshot!
-          const demoRes = await api.auth.demoLogin();
-          if (demoRes?.token) {
-            localStorage.setItem('devflow_token', demoRes.token);
-            setToken(demoRes.token);
-            setUser(demoRes.user);
-            triggerRefresh();
+          } else {
+            localStorage.removeItem('devflow_token');
+            setToken(null);
+            setUser(null);
           }
         }
       } catch (err) {
-        console.warn('Auth check failed, logging into demo profile:', err.message);
-        try {
-          const demoRes = await api.auth.demoLogin();
-          if (demoRes?.token) {
-            localStorage.setItem('devflow_token', demoRes.token);
-            setToken(demoRes.token);
-            setUser(demoRes.user);
-            triggerRefresh();
-          }
-        } catch (e) {
-          console.error('Demo auto-login failed:', e.message);
-        }
+        console.warn('Auth check failed, please sign in:', err.message);
+        localStorage.removeItem('devflow_token');
+        setToken(null);
+        setUser(null);
       } finally {
         setLoadingUser(false);
       }
