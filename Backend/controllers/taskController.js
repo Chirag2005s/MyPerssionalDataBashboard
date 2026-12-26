@@ -68,8 +68,12 @@ exports.getTasks = async (req, res, next) => {
 // @route POST /api/tasks
 exports.createTask = async (req, res, next) => {
   try {
+    const payload = { ...req.body };
+    delete payload.userId;
+    payload.completedAt = payload.status === 'Done' ? new Date() : null;
+
     const task = await Task.create({
-      ...req.body,
+      ...payload,
       userId: req.user._id,
     });
 
@@ -116,6 +120,14 @@ exports.updateTask = async (req, res, next) => {
 
     const updates = { ...req.body };
     delete updates.userId;
+
+    if (updates.status !== undefined) {
+      if (updates.status === 'Done' && task.status !== 'Done') {
+        updates.completedAt = new Date();
+      } else if (updates.status !== 'Done') {
+        updates.completedAt = null;
+      }
+    }
 
     task = await Task.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
@@ -170,7 +182,12 @@ exports.bulkUpdateTasks = async (req, res, next) => {
     if (action === 'status') {
       await Task.updateMany(
         { _id: { $in: taskIds }, userId: req.user._id },
-        { $set: { status: value } }
+        {
+          $set: {
+            status: value,
+            completedAt: value === 'Done' ? new Date() : null,
+          },
+        }
       );
       return res.status(200).json({ success: true, message: `Tasks updated to ${value}` });
     }

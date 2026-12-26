@@ -10,7 +10,27 @@ const errorHandler = require('./middleware/errorMiddleware');
 dotenv.config();
 
 // Connect to MongoDB Atlas
-connectDB();
+const Task = require('./models/Task');
+
+const cleanupExpiredDoneTasks = async () => {
+  try {
+    const cutoff = new Date(Date.now() - 5 * 60 * 60 * 1000);
+    await Task.deleteMany({
+      status: 'Done',
+      $or: [
+        { completedAt: { $lte: cutoff } },
+        { completedAt: null, updatedAt: { $lte: cutoff } },
+      ],
+    });
+  } catch (err) {
+    console.error(`Done task cleanup error: ${err.message}`);
+  }
+};
+
+connectDB().then(() => {
+  cleanupExpiredDoneTasks();
+  setInterval(cleanupExpiredDoneTasks, 5 * 60 * 1000); // Sweep every 5 minutes
+});
 
 const app = express();
 

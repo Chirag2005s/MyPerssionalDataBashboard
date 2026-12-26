@@ -73,11 +73,22 @@ const taskSchema = new mongoose.Schema(
       enum: ['daily', 'weekly', 'none'],
       default: 'none',
     },
+    completedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );
 
 taskSchema.index({ userId: 1, status: 1 });
 taskSchema.index({ userId: 1, dueDate: 1 });
+taskSchema.index(
+  { completedAt: 1 },
+  {
+    expireAfterSeconds: 5 * 60 * 60, // Auto-delete Done tasks after 5 hours
+    partialFilterExpression: { status: 'Done', completedAt: { $type: 'date' } },
+  }
+);
 
 module.exports = mongoose.model('Task', taskSchema);
