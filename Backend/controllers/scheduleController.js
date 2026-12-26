@@ -62,7 +62,7 @@ exports.getSchedule = async (req, res, next) => {
 // @route POST /api/schedule
 exports.createEvent = async (req, res, next) => {
   try {
-    const { title, category, startTime, endTime, date, notes, isRecurring, linkedTaskId } = req.body;
+    const { title, category, startTime, endTime, date, notes, meetingLink, isRecurring, linkedTaskId } = req.body;
 
     if (!title || !startTime || !endTime || !date) {
       return res.status(400).json({
@@ -78,6 +78,14 @@ exports.createEvent = async (req, res, next) => {
       });
     }
 
+    const trimmedLink = typeof meetingLink === 'string' ? meetingLink.trim() : '';
+    if (trimmedLink && !/^https?:\/\//i.test(trimmedLink)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Meeting link must start with http:// or https://',
+      });
+    }
+
     const event = await ScheduleEvent.create({
       userId: req.user._id,
       title,
@@ -86,6 +94,7 @@ exports.createEvent = async (req, res, next) => {
       endTime,
       date,
       notes: notes || '',
+      meetingLink: trimmedLink,
       isRecurring: !!isRecurring,
       linkedTaskId: linkedTaskId || null,
     });
@@ -122,6 +131,17 @@ exports.updateEvent = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'End time must be after start time',
+      });
+    }
+
+    if (
+      req.body.meetingLink !== undefined &&
+      req.body.meetingLink !== '' &&
+      !/^https?:\/\//i.test(String(req.body.meetingLink).trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Meeting link must start with http:// or https://',
       });
     }
 

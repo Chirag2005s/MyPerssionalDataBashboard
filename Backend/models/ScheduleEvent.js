@@ -15,7 +15,7 @@ const scheduleEventSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['College', 'Work', 'Coding', 'Project', 'Learning', 'Personal', 'Break'],
+      enum: ['Meeting', 'College', 'Work', 'Coding', 'Project', 'Learning', 'Personal', 'Break'],
       default: 'Coding',
     },
     startTime: {
@@ -39,6 +39,11 @@ const scheduleEventSchema = new mongoose.Schema(
     notes: {
       type: String,
       default: '',
+    },
+    meetingLink: {
+      type: String,
+      default: '',
+      trim: true,
     },
     isRecurring: {
       type: Boolean,

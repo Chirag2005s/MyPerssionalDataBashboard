@@ -15,7 +15,27 @@ import {
   FileText,
   CheckSquare,
   ShieldAlert,
+  Edit3,
+  Trash2,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
+
+const PROJECT_COLORS = ['#6366f1', '#8b5cf6', '#10b981', '#f59e0b', '#3b82f6', '#ec4899'];
+
+const INITIAL_PROJECT_FORM = {
+  name: '',
+  description: '',
+  status: 'In Progress',
+  color: '#6366f1',
+  techStack: '',
+  repoUrl: '',
+  liveUrl: '',
+  deadline: '',
+  milestones: [],
+  checklist: [],
+};
 
 export const ProjectsPage = () => {
   const { addToast, triggerRefresh, refreshKey, setCurrentPage } = useApp();
@@ -24,16 +44,13 @@ export const ProjectsPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedProject, setSelectedProject] = useState(null);
 
-  // New Project Modal State
+  // Create / Edit Project Wizard Modal State
   const [isCreateOpen, setCreateOpen] = useState(false);
-  const [newProject, setNewProject] = useState({
-    name: '',
-    description: '',
-    status: 'In Progress',
-    techStack: '',
-    repoUrl: '',
-    liveUrl: '',
-  });
+  const [editingProjectId, setEditingProjectId] = useState(null);
+  const [formStage, setFormStage] = useState(1); // 1 | 2 | 3
+  const [newProject, setNewProject] = useState(INITIAL_PROJECT_FORM);
+  const [milestoneInput, setMilestoneInput] = useState('');
+  const [checklistInput, setChecklistInput] = useState('');
 
   const fetchProjects = async () => {
     setLoading(true);
@@ -41,11 +58,13 @@ export const ProjectsPage = () => {
       const res = await api.projects.getProjects();
       if (res?.projects) {
         setProjects(res.projects);
-        if (!selectedProject && res.projects.length > 0) {
+        if (res.projects.length === 0) {
+          setSelectedProject(null);
+        } else if (!selectedProject) {
           setSelectedProject(res.projects[0]);
-        } else if (selectedProject) {
+        } else {
           const updated = res.projects.find((p) => p._id === selectedProject._id);
-          if (updated) setSelectedProject(updated);
+          setSelectedProject(updated || res.projects[0]);
         }
       }
     } catch (err) {
@@ -59,25 +78,107 @@ export const ProjectsPage = () => {
     fetchProjects();
   }, [refreshKey]);
 
-  const handleCreateProject = async (e) => {
+  const openCreateModal = () => {
+    setEditingProjectId(null);
+    setFormStage(1);
+    setMilestoneInput('');
+    setChecklistInput('');
+    setNewProject(INITIAL_PROJECT_FORM);
+    setCreateOpen(true);
+  };
+
+  const openEditModal = (proj) => {
+    setEditingProjectId(proj._id);
+    setFormStage(1);
+    setMilestoneInput('');
+    setChecklistInput('');
+    setNewProject({
+      name: proj.name || '',
+      description: proj.description || '',
+      status: proj.status || 'In Progress',
+      color: proj.color || '#6366f1',
+      techStack: Array.isArray(proj.techStack) ? proj.techStack.join(', ') : '',
+      repoUrl: proj.repoUrl || '',
+      liveUrl: proj.liveUrl || '',
+      deadline: proj.deadline ? new Date(proj.deadline).toISOString().split('T')[0] : '',
+      milestones: Array.isArray(proj.milestones)
+        ? proj.milestones.map((m) => ({
+            title: m.title,
+            completed: Boolean(m.completed),
+            dueDate: m.dueDate || undefined,
+          }))
+        : [],
+      checklist: Array.isArray(proj.checklist)
+        ? proj.checklist.map((c) => ({
+            item: c.item,
+            completed: Boolean(c.completed),
+          }))
+        : [],
+    });
+    setCreateOpen(true);
+  };
+
+  const handleSaveProject = async (e) => {
     e.preventDefault();
-    if (!newProject.name.trim()) return;
+    if (!newProject.name.trim()) {
+      setFormStage(1);
+      addToast('Project name is required', 'error');
+      return;
+    }
 
     try {
       const payload = {
         ...newProject,
-        techStack: newProject.techStack.split(',').map((s) => s.trim()).filter(Boolean),
+        name: newProject.name.trim(),
+        techStack: newProject.techStack
+          ? newProject.techStack.split(',').map((s) => s.trim()).filter(Boolean)
+          : [],
+        deadline: newProject.deadline ? new Date(newProject.deadline) : null,
       };
 
-      await api.projects.createProject(payload);
-      addToast('Project created successfully!', 'success');
+      if (editingProjectId) {
+        await api.projects.updateProject(editingProjectId, payload);
+        addToast('Project updated successfully!', 'success');
+      } else {
+        await api.projects.createProject(payload);
+        addToast('Project created successfully!', 'success');
+      }
       setCreateOpen(false);
-      setNewProject({ name: '', description: '', status: 'In Progress', techStack: '', repoUrl: '', liveUrl: '' });
+      setEditingProjectId(null);
+      setFormStage(1);
+      setNewProject(INITIAL_PROJECT_FORM);
       fetchProjects();
       triggerRefresh();
     } catch (err) {
       addToast(err.message, 'error');
     }
+  };
+
+  const handleDeleteProject = async (proj) => {
+    if (
+      !window.confirm(
+        `Are you sure you want to delete "${proj.name}"? Linked tasks will be unlinked.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.projects.deleteProject(proj._id);
+      addToast(`Project "${proj.name}" deleted`, 'info');
+      if (selectedProject?._id === proj._id) setSelectedProject(null);
+      fetchProjects();
+      triggerRefresh();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const handleNextStage = () => {
+    if (formStage === 1 && !newProject.name.trim()) {
+      addToast('Please enter a project name before continuing', 'error');
+      return;
+    }
+    setFormStage((prev) => Math.min(3, prev + 1));
   };
 
   return (
@@ -95,7 +196,7 @@ export const ProjectsPage = () => {
         </div>
 
         <button
-          onClick={() => setCreateOpen(true)}
+          onClick={openCreateModal}
           className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition-all flex items-center gap-1.5 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
@@ -131,9 +232,33 @@ export const ProjectsPage = () => {
                     <p className="text-[11px] text-slate-400">{proj.status}</p>
                   </div>
                 </div>
-                <span className="font-mono text-xs font-bold text-indigo-300">
-                  {proj.stats?.progressPercentage ?? 50}%
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-mono text-xs font-bold text-indigo-300 mr-1">
+                    {proj.stats?.progressPercentage ?? 50}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditModal(proj);
+                    }}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                    title="Edit Project"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteProject(proj);
+                    }}
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    title="Delete Project"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
 
               <p className="text-xs text-slate-300 line-clamp-2">{proj.description}</p>
@@ -199,6 +324,22 @@ export const ProjectsPage = () => {
                   <span>Live URL</span>
                 </a>
               )}
+              <button
+                type="button"
+                onClick={() => openEditModal(selectedProject)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteProject(selectedProject)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-semibold text-rose-300 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
             </div>
           </div>
 
@@ -316,89 +457,400 @@ export const ProjectsPage = () => {
         </div>
       )}
 
-      {/* Create Project Modal */}
+      {/* Create / Edit Project Stage-by-Stage Modal */}
       {isCreateOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
           <div
-            className="w-full max-w-lg rounded-3xl bg-[#0f172a] border border-[#23314d] shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0f172a] border border-[#23314d] shadow-2xl p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-white">Create Developer Project</h3>
-
-            <form onSubmit={handleCreateProject} className="space-y-3.5 text-xs">
+            <div className="flex items-center justify-between">
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">Project Name</label>
-                <input
-                  type="text"
-                  required
-                  value={newProject.name}
-                  onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
-                  placeholder="e.g. Distributed Task Queue"
-                  className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none"
-                />
+                <h3 className="text-base font-bold text-white">
+                  {editingProjectId ? 'Edit Developer Project' : 'Create Developer Project'}
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  Stage {formStage} of 3 — Fill project details step by step
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateOpen(false);
+                  setEditingProjectId(null);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Description</label>
-                <textarea
-                  rows="2"
-                  value={newProject.description}
-                  onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
-                  placeholder="Goals, architecture, and technology stack"
-                  className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none"
-                ></textarea>
-              </div>
+            {/* Stage Progress Stepper */}
+            <div className="grid grid-cols-3 gap-2 text-[11px]">
+              {[
+                { step: 1, label: 'Basic Info' },
+                { step: 2, label: 'Tech & Links' },
+                { step: 3, label: 'Milestones' },
+              ].map((s) => {
+                const isActive = formStage === s.step;
+                const isDone = formStage > s.step;
+                return (
+                  <button
+                    key={s.step}
+                    type="button"
+                    onClick={() => {
+                      if (s.step > 1 && !newProject.name.trim()) {
+                        addToast('Please enter a project name first', 'error');
+                        return;
+                      }
+                      setFormStage(s.step);
+                    }}
+                    className={`py-2 px-2 rounded-xl border font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                      isActive
+                        ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
+                        : isDone
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-[#151f33] border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <span className="font-mono">{s.step}.</span>
+                    <span>{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">
-                  Tech Stack (Comma-separated)
-                </label>
-                <input
-                  type="text"
-                  value={newProject.techStack}
-                  onChange={(e) => setNewProject({ ...newProject, techStack: e.target.value })}
-                  placeholder="React, Node.js, Express, Redis, Docker"
-                  className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none"
-                />
-              </div>
+            <form onSubmit={handleSaveProject} className="space-y-4 text-xs">
+              {/* Stage 1: Basic Info */}
+              {formStage === 1 && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Project Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newProject.name}
+                      onChange={(e) => setNewProject({ ...newProject, name: e.target.value })}
+                      placeholder="e.g. Distributed Task Queue"
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Repository URL</label>
-                  <input
-                    type="url"
-                    value={newProject.repoUrl}
-                    onChange={(e) => setNewProject({ ...newProject, repoUrl: e.target.value })}
-                    placeholder="https://github.com/..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none"
-                  />
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Description</label>
+                    <textarea
+                      rows="3"
+                      value={newProject.description}
+                      onChange={(e) => setNewProject({ ...newProject, description: e.target.value })}
+                      placeholder="Goals, architecture, and overview"
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    ></textarea>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Status</label>
+                    <select
+                      value={newProject.status}
+                      onChange={(e) => setNewProject({ ...newProject, status: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-slate-200 focus:outline-none focus:border-indigo-500"
+                    >
+                      <option value="Planning">Planning</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="On Hold">On Hold</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1.5">Project Color</label>
+                    <div className="flex items-center gap-2">
+                      {PROJECT_COLORS.map((hex) => (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => setNewProject({ ...newProject, color: hex })}
+                          className={`w-7 h-7 rounded-lg transition-all ${
+                            newProject.color === hex ? 'ring-2 ring-white scale-110' : 'opacity-70 hover:opacity-100'
+                          }`}
+                          style={{ backgroundColor: hex }}
+                          title={hex}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Live URL (Optional)</label>
-                  <input
-                    type="url"
-                    value={newProject.liveUrl}
-                    onChange={(e) => setNewProject({ ...newProject, liveUrl: e.target.value })}
-                    placeholder="https://app.dev..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none"
-                  />
-                </div>
-              </div>
+              )}
 
-              <div className="flex items-center justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-md"
-                >
-                  Create Project
-                </button>
+              {/* Stage 2: Tech & Links */}
+              {formStage === 2 && (
+                <div className="space-y-3.5">
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">
+                      Tech Stack (Comma-separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={newProject.techStack}
+                      onChange={(e) => setNewProject({ ...newProject, techStack: e.target.value })}
+                      placeholder="React, Node.js, Express, Redis, Docker"
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Repository URL</label>
+                    <input
+                      type="url"
+                      value={newProject.repoUrl}
+                      onChange={(e) => setNewProject({ ...newProject, repoUrl: e.target.value })}
+                      placeholder="https://github.com/..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Live URL (Optional)</label>
+                    <input
+                      type="url"
+                      value={newProject.liveUrl}
+                      onChange={(e) => setNewProject({ ...newProject, liveUrl: e.target.value })}
+                      placeholder="https://app.dev..."
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Deadline (Optional)</label>
+                    <input
+                      type="date"
+                      value={newProject.deadline}
+                      onChange={(e) => setNewProject({ ...newProject, deadline: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Stage 3: Milestones & Deployment Checklist */}
+              {formStage === 3 && (
+                <div className="space-y-4">
+                  {/* Milestones */}
+                  <div className="space-y-2">
+                    <label className="block text-slate-300 font-semibold">
+                      Milestones ({newProject.milestones.length})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={milestoneInput}
+                        onChange={(e) => setMilestoneInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (!milestoneInput.trim()) return;
+                            setNewProject({
+                              ...newProject,
+                              milestones: [
+                                ...newProject.milestones,
+                                { title: milestoneInput.trim(), completed: false },
+                              ],
+                            });
+                            setMilestoneInput('');
+                          }
+                        }}
+                        placeholder="Add milestone..."
+                        className="flex-1 px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!milestoneInput.trim()) return;
+                          setNewProject({
+                            ...newProject,
+                            milestones: [
+                              ...newProject.milestones,
+                              { title: milestoneInput.trim(), completed: false },
+                            ],
+                          });
+                          setMilestoneInput('');
+                        }}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                    {newProject.milestones.length > 0 && (
+                      <div className="space-y-1.5 max-h-28 overflow-y-auto">
+                        {newProject.milestones.map((m, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#151f33] border border-slate-800"
+                          >
+                            <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={m.completed}
+                                onChange={() => {
+                                  const updated = [...newProject.milestones];
+                                  updated[idx] = { ...updated[idx], completed: !updated[idx].completed };
+                                  setNewProject({ ...newProject, milestones: updated });
+                                }}
+                                className="rounded bg-slate-800 border-slate-700 text-emerald-500"
+                              />
+                              <span className={m.completed ? 'line-through text-slate-500 truncate' : 'text-slate-200 truncate'}>
+                                {m.title}
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewProject({
+                                  ...newProject,
+                                  milestones: newProject.milestones.filter((_, i) => i !== idx),
+                                })
+                              }
+                              className="text-slate-500 hover:text-rose-400 px-1"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Deployment Checklist */}
+                  <div className="space-y-2">
+                    <label className="block text-slate-300 font-semibold">
+                      Deployment Checklist ({newProject.checklist.length})
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={checklistInput}
+                        onChange={(e) => setChecklistInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (!checklistInput.trim()) return;
+                            setNewProject({
+                              ...newProject,
+                              checklist: [
+                                ...newProject.checklist,
+                                { item: checklistInput.trim(), completed: false },
+                              ],
+                            });
+                            setChecklistInput('');
+                          }
+                        }}
+                        placeholder="Add checklist item..."
+                        className="flex-1 px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!checklistInput.trim()) return;
+                          setNewProject({
+                            ...newProject,
+                            checklist: [
+                              ...newProject.checklist,
+                              { item: checklistInput.trim(), completed: false },
+                            ],
+                          });
+                          setChecklistInput('');
+                        }}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                    {newProject.checklist.length > 0 && (
+                      <div className="space-y-1.5 max-h-28 overflow-y-auto">
+                        {newProject.checklist.map((c, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#151f33] border border-slate-800"
+                          >
+                            <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={c.completed}
+                                onChange={() => {
+                                  const updated = [...newProject.checklist];
+                                  updated[idx] = { ...updated[idx], completed: !updated[idx].completed };
+                                  setNewProject({ ...newProject, checklist: updated });
+                                }}
+                                className="rounded bg-slate-800 border-slate-700 text-emerald-500"
+                              />
+                              <span className={c.completed ? 'line-through text-slate-500 truncate' : 'text-slate-200 truncate'}>
+                                {c.item}
+                              </span>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setNewProject({
+                                  ...newProject,
+                                  checklist: newProject.checklist.filter((_, i) => i !== idx),
+                                })
+                              }
+                              className="text-slate-500 hover:text-rose-400 px-1"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Footer Navigation */}
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-800">
+                <div>
+                  {formStage > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setFormStage((prev) => prev - 1)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold flex items-center gap-1"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>Back</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreateOpen(false);
+                        setEditingProjectId(null);
+                      }}
+                      className="px-4 py-2 rounded-xl text-slate-400 hover:text-white"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {formStage < 3 ? (
+                    <button
+                      type="button"
+                      onClick={handleNextStage}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-md flex items-center gap-1"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold shadow-md"
+                    >
+                      {editingProjectId ? 'Save Changes' : 'Create Project'}
+                    </button>
+                  )}
+                </div>
               </div>
             </form>
           </div>

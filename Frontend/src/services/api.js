@@ -120,9 +120,19 @@ export const api = {
 
   // Schedule
   schedule: {
-    getSchedule: (date) => {
-      const url = date ? `${BASE_URL}/schedule?date=${date}` : `${BASE_URL}/schedule`;
-      return fetch(url, { headers: getHeaders() }).then(handleResponse);
+    getSchedule: (dateOrRange) => {
+      if (typeof dateOrRange === 'string' && dateOrRange) {
+        return fetch(`${BASE_URL}/schedule?date=${dateOrRange}`, { headers: getHeaders() }).then(
+          handleResponse
+        );
+      }
+      if (dateOrRange && typeof dateOrRange === 'object') {
+        const query = new URLSearchParams(dateOrRange).toString();
+        return fetch(`${BASE_URL}/schedule?${query}`, { headers: getHeaders() }).then(
+          handleResponse
+        );
+      }
+      return fetch(`${BASE_URL}/schedule`, { headers: getHeaders() }).then(handleResponse);
     },
     createEvent: (eventData) =>
       fetch(`${BASE_URL}/schedule`, {

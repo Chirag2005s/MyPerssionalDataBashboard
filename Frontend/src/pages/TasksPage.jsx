@@ -18,6 +18,7 @@ import {
   ArrowUpDown,
   Tag,
   FolderGit2,
+  Edit3,
 } from 'lucide-react';
 
 export const TasksPage = () => {
@@ -35,8 +36,10 @@ export const TasksPage = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedTaskIds, setSelectedTaskIds] = useState([]);
 
-  // Create Task Modal State
+  // Create / Edit Task Modal State
   const [isCreateOpen, setCreateOpen] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [subtaskInput, setSubtaskInput] = useState('');
   const [newTask, setNewTask] = useState({
     title: '',
     description: '',
@@ -47,10 +50,12 @@ export const TasksPage = () => {
     dueDate: '',
     estimatedMinutes: 45,
     tags: '',
+    subtasks: [],
   });
 
   const statuses = ['Backlog', 'Todo', 'In Progress', 'Review', 'Done'];
   const priorities = ['Low', 'Medium', 'High', 'Urgent'];
+  const categories = ['Backend', 'Frontend', 'Setup', 'Database', 'DevOps', 'Testing', 'Learning', 'Other'];
 
   const fetchTasks = async () => {
     setLoading(true);
@@ -79,7 +84,45 @@ export const TasksPage = () => {
     fetchTasks();
   }, [search, priorityFilter, categoryFilter, statusFilter, refreshKey]);
 
-  const handleCreateTask = async (e) => {
+  const openCreateModal = () => {
+    setEditingTaskId(null);
+    setSubtaskInput('');
+    setNewTask({
+      title: '',
+      description: '',
+      priority: 'Medium',
+      status: 'Todo',
+      category: 'Backend',
+      projectId: '',
+      dueDate: '',
+      estimatedMinutes: 45,
+      tags: '',
+      subtasks: [],
+    });
+    setCreateOpen(true);
+  };
+
+  const openEditModal = (task) => {
+    setEditingTaskId(task._id);
+    setSubtaskInput('');
+    setNewTask({
+      title: task.title || '',
+      description: task.description || '',
+      priority: task.priority || 'Medium',
+      status: task.status || 'Todo',
+      category: task.category || 'Backend',
+      projectId: task.projectId?._id || task.projectId || '',
+      dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : '',
+      estimatedMinutes: task.estimatedMinutes || 45,
+      tags: Array.isArray(task.tags) ? task.tags.join(', ') : '',
+      subtasks: Array.isArray(task.subtasks)
+        ? task.subtasks.map((s) => ({ title: s.title, completed: Boolean(s.completed) }))
+        : [],
+    });
+    setCreateOpen(true);
+  };
+
+  const handleSaveTask = async (e) => {
     e.preventDefault();
     if (!newTask.title.trim()) return;
 
@@ -87,13 +130,21 @@ export const TasksPage = () => {
       const payload = {
         ...newTask,
         projectId: newTask.projectId || null,
-        tags: newTask.tags ? newTask.tags.split(',').map((t) => t.trim()) : [],
+        tags: newTask.tags ? newTask.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
         dueDate: newTask.dueDate ? new Date(newTask.dueDate) : null,
+        subtasks: (newTask.subtasks || []).filter((s) => s.title.trim()),
       };
 
-      await api.tasks.createTask(payload);
-      addToast('Task created successfully', 'success');
+      if (editingTaskId) {
+        await api.tasks.updateTask(editingTaskId, payload);
+        addToast('Task updated successfully', 'success');
+      } else {
+        await api.tasks.createTask(payload);
+        addToast('Task created successfully', 'success');
+      }
       setCreateOpen(false);
+      setEditingTaskId(null);
+      setSubtaskInput('');
       setNewTask({
         title: '',
         description: '',
@@ -104,6 +155,7 @@ export const TasksPage = () => {
         dueDate: '',
         estimatedMinutes: 45,
         tags: '',
+        subtasks: [],
       });
       fetchTasks();
       triggerRefresh();
@@ -201,7 +253,7 @@ export const TasksPage = () => {
           </div>
 
           <button
-            onClick={() => setCreateOpen(true)}
+            onClick={openCreateModal}
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition-all flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
@@ -420,6 +472,14 @@ export const TasksPage = () => {
                             </select>
 
                             <button
+                              onClick={() => openEditModal(task)}
+                              className="p-1 text-slate-400 hover:text-indigo-300"
+                              title="Edit task"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                            </button>
+
+                            <button
                               onClick={() => handleDeleteTask(task._id)}
                               className="p-1 text-slate-500 hover:text-rose-400"
                             >
@@ -500,6 +560,12 @@ export const TasksPage = () => {
 
                 <div className="col-span-2 text-right space-x-2">
                   <button
+                    onClick={() => openEditModal(task)}
+                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold"
+                  >
+                    Edit
+                  </button>
+                  <button
                     onClick={() => {
                       setActiveFocusTask(task);
                       setCurrentPage('focus');
@@ -525,12 +591,14 @@ export const TasksPage = () => {
       {isCreateOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
           <div
-            className="w-full max-w-lg rounded-3xl bg-[#0f172a] border border-[#23314d] shadow-2xl p-6 space-y-4"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-[#0f172a] border border-[#23314d] shadow-2xl p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-white">Create Developer Task</h3>
+            <h3 className="text-base font-bold text-white">
+              {editingTaskId ? 'Edit Task' : 'Create Developer Task'}
+            </h3>
 
-            <form onSubmit={handleCreateTask} className="space-y-3.5 text-xs">
+            <form onSubmit={handleSaveTask} className="space-y-3.5 text-xs">
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">Title</label>
                 <input
@@ -614,6 +682,33 @@ export const TasksPage = () => {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Category</label>
+                  <select
+                    value={newTask.category}
+                    onChange={(e) => setNewTask({ ...newTask, category: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-slate-200 focus:outline-none focus:border-indigo-500"
+                  >
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={newTask.dueDate}
+                    onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block text-slate-300 font-semibold mb-1">Tags (Comma-separated)</label>
                 <input
@@ -625,10 +720,104 @@ export const TasksPage = () => {
                 />
               </div>
 
+              {/* Subtasks Builder */}
+              <div className="space-y-2">
+                <label className="block text-slate-300 font-semibold">
+                  Subtasks ({newTask.subtasks.length})
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={subtaskInput}
+                    onChange={(e) => setSubtaskInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        if (!subtaskInput.trim()) return;
+                        setNewTask({
+                          ...newTask,
+                          subtasks: [
+                            ...newTask.subtasks,
+                            { title: subtaskInput.trim(), completed: false },
+                          ],
+                        });
+                        setSubtaskInput('');
+                      }
+                    }}
+                    placeholder="Add a subtask and press Enter..."
+                    className="flex-1 px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!subtaskInput.trim()) return;
+                      setNewTask({
+                        ...newTask,
+                        subtasks: [
+                          ...newTask.subtasks,
+                          { title: subtaskInput.trim(), completed: false },
+                        ],
+                      });
+                      setSubtaskInput('');
+                    }}
+                    className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold"
+                  >
+                    + Add
+                  </button>
+                </div>
+
+                {newTask.subtasks.length > 0 && (
+                  <div className="space-y-1.5 max-h-32 overflow-y-auto pt-1">
+                    {newTask.subtasks.map((st, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-[#151f33] border border-slate-800"
+                      >
+                        <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={st.completed}
+                            onChange={() => {
+                              const updated = [...newTask.subtasks];
+                              updated[idx] = { ...updated[idx], completed: !updated[idx].completed };
+                              setNewTask({ ...newTask, subtasks: updated });
+                            }}
+                            className="rounded bg-slate-800 border-slate-700 text-indigo-600"
+                          />
+                          <span
+                            className={`truncate ${
+                              st.completed ? 'line-through text-slate-500' : 'text-slate-200'
+                            }`}
+                          >
+                            {st.title}
+                          </span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewTask({
+                              ...newTask,
+                              subtasks: newTask.subtasks.filter((_, i) => i !== idx),
+                            });
+                          }}
+                          className="text-slate-500 hover:text-rose-400 px-1"
+                          title="Remove subtask"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-3">
                 <button
                   type="button"
-                  onClick={() => setCreateOpen(false)}
+                  onClick={() => {
+                    setCreateOpen(false);
+                    setEditingTaskId(null);
+                  }}
                   className="px-4 py-2 rounded-xl text-slate-400 hover:text-white"
                 >
                   Cancel
@@ -637,7 +826,7 @@ export const TasksPage = () => {
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-md"
                 >
-                  Create Task
+                  {editingTaskId ? 'Save Changes' : 'Create Task'}
                 </button>
               </div>
             </form>
