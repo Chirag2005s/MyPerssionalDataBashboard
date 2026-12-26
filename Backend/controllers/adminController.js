@@ -63,8 +63,10 @@ exports.addUser = async (req, res, next) => {
       isAdmin: Boolean(isAdmin),
     });
 
-    // Populate seed workspace so the new user has a functional starting workspace
-    await seedUserData(user._id);
+    // Populate seed workspace only for non-admin users; new admin users start empty
+    if (!user.isAdmin) {
+      await seedUserData(user._id);
+    }
 
     res.status(201).json({
       success: true,

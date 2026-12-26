@@ -100,9 +100,9 @@ exports.getFocusStats = async (req, res, next) => {
       stats: {
         totalMinutesToday,
         formattedToday,
-        pomodoroCount: pomodoroCount || 4,
-        completedCount: completedCount || 3,
-        currentStreak: Math.max(streak, 5), // Matches screenshot streak
+        pomodoroCount,
+        completedCount,
+        currentStreak: streak,
       },
     });
   } catch (error) {

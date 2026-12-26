@@ -114,10 +114,14 @@ exports.updateTask = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Task not found' });
     }
 
-    task = await Task.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    }).populate('projectId', 'name color');
+    const updates = { ...req.body };
+    delete updates.userId;
+
+    task = await Task.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user._id },
+      updates,
+      { new: true, runValidators: true }
+    ).populate('projectId', 'name color');
 
     res.status(200).json({
       success: true,

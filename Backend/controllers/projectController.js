@@ -114,10 +114,14 @@ exports.updateProject = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Project not found' });
     }
 
-    project = await Project.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    const updates = { ...req.body };
+    delete updates.userId;
+
+    project = await Project.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user._id },
+      updates,
+      { new: true, runValidators: true }
+    );
 
     res.status(200).json({
       success: true,

@@ -57,7 +57,7 @@ exports.getOverviewStats = async (req, res, next) => {
       projects.map(async (p) => {
         const pTasks = await Task.countDocuments({ projectId: p._id, userId });
         const pDone = await Task.countDocuments({ projectId: p._id, userId, status: 'Done' });
-        const progress = pTasks > 0 ? Math.round((pDone / pTasks) * 100) : 35;
+        const progress = pTasks > 0 ? Math.round((pDone / pTasks) * 100) : 0;
         return {
           _id: p._id,
           name: p.name,
@@ -71,6 +71,30 @@ exports.getOverviewStats = async (req, res, next) => {
       })
     );
 
+    // Calculate real streak for this user
+    const distinctDates = await FocusSession.distinct('date', { userId });
+    distinctDates.sort().reverse();
+    let streakDays = 0;
+    const checkDate = new Date();
+    for (let i = 0; i < 30; i++) {
+      const dateStr = checkDate.toISOString().split('T')[0];
+      if (distinctDates.includes(dateStr)) {
+        streakDays++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      } else if (i === 0) {
+        checkDate.setDate(checkDate.getDate() - 1);
+        const yesterdayStr = checkDate.toISOString().split('T')[0];
+        if (distinctDates.includes(yesterdayStr)) {
+          streakDays++;
+          checkDate.setDate(checkDate.getDate() - 1);
+        } else {
+          break;
+        }
+      } else {
+        break;
+      }
+    }
+
     // 5. Recent Tasks (top 4 for dashboard)
     const recentTasks = await Task.find({ userId })
       .populate('projectId', 'name color')
@@ -82,30 +106,35 @@ exports.getOverviewStats = async (req, res, next) => {
       stats: {
         totalTasks: {
           count: totalTasks,
-          deltaText: '↑ 2 from yesterday',
+          deltaText: totalTasks > 0 ? `${totalTasks} total` : 'No tasks yet',
           deltaType: 'positive',
         },
         completedTasks: {
           count: completedTasks,
-          deltaText: '↑ 1 from yesterday',
+          deltaText:
+            completedYesterday > 0
+              ? `↑ ${completedYesterday} since yesterday`
+              : completedTasks > 0
+              ? `${completedTasks} completed`
+              : '0 completed',
           deltaType: 'positive',
         },
         overdueTasks: {
           count: overdueTasks,
-          deltaText: overdueTasks > 0 ? '↓ 1 from yesterday' : 'All on track',
+          deltaText: overdueTasks > 0 ? `${overdueTasks} overdue` : 'All on track',
           deltaType: overdueTasks > 0 ? 'alert' : 'positive',
         },
         upcomingDeadlines: {
-          count: upcomingDeadlineTasks || 3,
+          count: upcomingDeadlineTasks,
           deltaText: 'Next 7 days',
           deltaType: 'neutral',
         },
         focusToday: {
           totalMinutes: totalFocusMinutes,
           formatted: formattedFocus,
-          sessionsCount: todaySessions.length || 4,
-          completedCount: todaySessions.filter((s) => s.completed).length || 3,
-          streakDays: 5,
+          sessionsCount: todaySessions.length,
+          completedCount: todaySessions.filter((s) => s.completed).length,
+          streakDays,
         },
         dailyProgress: {
           totalPlanned: totalPlannedEvents,
@@ -122,43 +151,91 @@ exports.getOverviewStats = async (req, res, next) => {
   }
 };
 
-// @desc Get weekly productivity chart data
+// @desc Get weekly productivity chart data calculated from authenticated user's MongoDB records
 // @route GET /api/analytics/weekly
 exports.getWeeklyAnalytics = async (req, res, next) => {
   try {
     const userId = req.user._id;
-
-    // Days of the week data with realistic developer hours
-    const days = [
-      { day: 'Mon', hours: 22, date: 'Oct 21' },
-      { day: 'Tue', hours: 18, date: 'Oct 22' },
-      { day: 'Wed', hours: 16, date: 'Oct 23' },
-      { day: 'Thu', hours: 21, date: 'Oct 24' },
-      { day: 'Fri', hours: 19, date: 'Oct 25' },
-      { day: 'Sat', hours: 12, date: 'Oct 26' },
-      { day: 'Sun', hours: 8, date: 'Oct 27' },
-    ];
-
-    // Find active day
-    const dayOfWeek = new Date().getDay(); // 0 is Sunday, 1 is Mon...
+    const now = new Date();
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const dayOfWeek = now.getDay(); // 0=Sun, 1=Mon...
     const activeIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
 
-    // Category distribution
-    const categoryDistribution = [
-      { name: 'Coding', hours: 42, percentage: 36, color: '#6366f1' },
-      { name: 'Backend', hours: 34, percentage: 29, color: '#10b981' },
-      { name: 'College', hours: 20, percentage: 17, color: '#3b82f6' },
-      { name: 'Learning', hours: 12, percentage: 11, color: '#06b6d4' },
-      { name: 'Project', hours: 8, percentage: 7, color: '#f59e0b' },
-    ];
+    // Build current week (Monday -> Sunday) date strings
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - activeIndex);
+    const weekDates = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      return {
+        dateStr: d.toISOString().split('T')[0],
+        day: dayNames[i],
+        label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      };
+    });
+
+    const startDate = weekDates[0].dateStr;
+    const endDate = weekDates[6].dateStr;
+
+    const [weekSessions, weekEvents] = await Promise.all([
+      FocusSession.find({ userId, date: { $gte: startDate, $lte: endDate } }),
+      ScheduleEvent.find({ userId, date: { $gte: startDate, $lte: endDate } }),
+    ]);
+
+    const days = weekDates.map((wd) => {
+      const minutes = weekSessions
+        .filter((s) => s.date === wd.dateStr)
+        .reduce((acc, s) => acc + (s.durationMinutes || 0), 0);
+      return {
+        day: wd.day,
+        hours: Math.round((minutes / 60) * 10) / 10,
+        date: wd.label,
+      };
+    });
+
+    const totalWeeklyHours = Math.round(days.reduce((acc, d) => acc + d.hours, 0) * 10) / 10;
+    const averageDailyHours = Math.round((totalWeeklyHours / 7) * 10) / 10;
+
+    // Real category distribution from this user's schedule events
+    const categoryColors = {
+      Coding: '#6366f1',
+      Work: '#10b981',
+      Backend: '#10b981',
+      College: '#3b82f6',
+      Learning: '#06b6d4',
+      Project: '#f59e0b',
+      Personal: '#8b5cf6',
+      Break: '#64748b',
+    };
+
+    const catMinutes = {};
+    for (const ev of weekEvents) {
+      if (!ev.startTime || !ev.endTime) continue;
+      const [sh, sm] = ev.startTime.split(':').map(Number);
+      const [eh, em] = ev.endTime.split(':').map(Number);
+      const diff = Math.max(0, eh * 60 + em - (sh * 60 + sm));
+      const cat = ev.category || 'Other';
+      catMinutes[cat] = (catMinutes[cat] || 0) + diff;
+    }
+
+    const totalCatMinutes = Object.values(catMinutes).reduce((a, b) => a + b, 0);
+    const categoryDistribution =
+      totalCatMinutes > 0
+        ? Object.entries(catMinutes).map(([name, mins]) => ({
+            name,
+            hours: Math.round((mins / 60) * 10) / 10,
+            percentage: Math.round((mins / totalCatMinutes) * 100),
+            color: categoryColors[name] || '#6366f1',
+          }))
+        : [];
 
     res.status(200).json({
       success: true,
       weekly: {
         days,
         activeIndex,
-        totalWeeklyHours: 116,
-        averageDailyHours: 16.5,
+        totalWeeklyHours,
+        averageDailyHours,
         categoryDistribution,
       },
     });

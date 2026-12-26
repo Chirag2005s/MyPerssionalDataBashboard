@@ -176,7 +176,6 @@ exports.demoAdminLogin = async (req, res, next) => {
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
         timezone: 'Asia/Kolkata',
       });
-      await seedUserData(admin._id);
     } else if (!admin.isAdmin) {
       admin.isAdmin = true;
       admin.role = 'System Administrator';

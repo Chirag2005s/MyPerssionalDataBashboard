@@ -125,10 +125,14 @@ exports.updateEvent = async (req, res, next) => {
       });
     }
 
-    event = await ScheduleEvent.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
+    const updates = { ...req.body };
+    delete updates.userId;
+
+    event = await ScheduleEvent.findOneAndUpdate(
+      { _id: req.params.id, userId: req.user._id },
+      updates,
+      { new: true, runValidators: true }
+    );
 
     const dayEvents = await ScheduleEvent.find({ userId: req.user._id, date: event.date }).sort({ startTime: 1 });
     const conflicts = detectConflicts(dayEvents);
