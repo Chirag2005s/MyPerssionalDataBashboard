@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import {
@@ -14,11 +14,44 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
+  Clock,
 } from 'lucide-react';
 
 export const LoginPage = () => {
-  const { setUser, setToken, loginAsAdmin, loginAsDemo, addToast, triggerRefresh, setCurrentPage } =
-    useApp();
+  const {
+    setUser,
+    setToken,
+    loginAsAdmin,
+    loginAsDemo,
+    addToast,
+    triggerRefresh,
+    setCurrentPage,
+    autoLogoutSession,
+    resumeFromAutoLogout,
+  } = useApp();
+
+  const [secondsLeft, setSecondsLeft] = useState(() =>
+    autoLogoutSession
+      ? Math.max(0, Math.ceil((autoLogoutSession.expiresAt - Date.now()) / 1000))
+      : 0
+  );
+
+  useEffect(() => {
+    if (!autoLogoutSession) {
+      setSecondsLeft(0);
+      return;
+    }
+    const updateCountdown = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((autoLogoutSession.expiresAt - Date.now()) / 1000)
+      );
+      setSecondsLeft(remaining);
+    };
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
+    return () => clearInterval(interval);
+  }, [autoLogoutSession]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -149,6 +182,32 @@ export const LoginPage = () => {
             <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs sm:text-sm flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
               <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Auto-Logout Quick Resume Button (auto-disappears after 1 minute) */}
+          {autoLogoutSession && secondsLeft > 0 && (
+            <div className="mb-5 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2.5">
+              <div className="flex items-center justify-between text-xs text-emerald-300">
+                <span className="font-semibold">Auto-logged out due to inactivity</span>
+                <span className="inline-flex items-center gap-1 font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/20">
+                  <Clock className="w-3 h-3" />
+                  {secondsLeft}s
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = resumeFromAutoLogout();
+                  if (ok) setCurrentPage('dashboard');
+                }}
+                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-sm font-semibold shadow-md transition-all flex items-center justify-center gap-2"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>
+                  Continue as {autoLogoutSession.user?.name || 'User'} (No Password)
+                </span>
+              </button>
             </div>
           )}
 

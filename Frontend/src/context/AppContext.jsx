@@ -19,6 +19,20 @@ export const AppProvider = ({ children }) => {
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
   const [activeFocusTask, setActiveFocusTask] = useState(null);
   const [loadingUser, setLoadingUser] = useState(true);
+  const [autoLogoutSession, setAutoLogoutSession] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem('devflow_auto_logout_session');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed?.token && parsed?.user && parsed?.expiresAt > Date.now()) {
+        return parsed;
+      }
+      sessionStorage.removeItem('devflow_auto_logout_session');
+      return null;
+    } catch {
+      return null;
+    }
+  });
 
   // Toast notifications helper
   const addToast = useCallback((message, type = 'info', duration = 3500) => {
@@ -144,7 +158,32 @@ export const AppProvider = ({ children }) => {
     }
   };
 
-  const logout = useCallback(async (reason) => {
+  const logout = useCallback(async (reason, options = {}) => {
+    const isAutoLogout = Boolean(options?.isAutoLogout);
+    if (isAutoLogout) {
+      const savedToken = localStorage.getItem('devflow_token') || token;
+      if (savedToken && user) {
+        const sessionObj = {
+          token: savedToken,
+          user,
+          expiresAt: Date.now() + 60 * 1000, // Available for 1 minute
+        };
+        try {
+          sessionStorage.setItem('devflow_auto_logout_session', JSON.stringify(sessionObj));
+        } catch {
+          // ignore storage errors
+        }
+        setAutoLogoutSession(sessionObj);
+      }
+    } else {
+      try {
+        sessionStorage.removeItem('devflow_auto_logout_session');
+      } catch {
+        // ignore
+      }
+      setAutoLogoutSession(null);
+    }
+
     try {
       await api.auth.logout();
     } catch (err) {
@@ -159,7 +198,56 @@ export const AppProvider = ({ children }) => {
         : 'Logged out successfully',
       'info'
     );
-  }, [addToast]);
+  }, [addToast, user, token]);
+
+  // Automatically clear quick re-login option after 1 minute
+  useEffect(() => {
+    if (!autoLogoutSession) return;
+    const remainingMs = autoLogoutSession.expiresAt - Date.now();
+    if (remainingMs <= 0) {
+      try {
+        sessionStorage.removeItem('devflow_auto_logout_session');
+      } catch {
+        // ignore
+      }
+      setAutoLogoutSession(null);
+      return;
+    }
+    const expiryTimer = setTimeout(() => {
+      try {
+        sessionStorage.removeItem('devflow_auto_logout_session');
+      } catch {
+        // ignore
+      }
+      setAutoLogoutSession(null);
+    }, remainingMs);
+    return () => clearTimeout(expiryTimer);
+  }, [autoLogoutSession]);
+
+  const resumeFromAutoLogout = useCallback(() => {
+    if (!autoLogoutSession || Date.now() >= autoLogoutSession.expiresAt) {
+      try {
+        sessionStorage.removeItem('devflow_auto_logout_session');
+      } catch {
+        // ignore
+      }
+      setAutoLogoutSession(null);
+      addToast('Quick sign-in expired. Please log in with email and password.', 'error');
+      return false;
+    }
+    localStorage.setItem('devflow_token', autoLogoutSession.token);
+    setToken(autoLogoutSession.token);
+    setUser(autoLogoutSession.user);
+    try {
+      sessionStorage.removeItem('devflow_auto_logout_session');
+    } catch {
+      // ignore
+    }
+    setAutoLogoutSession(null);
+    addToast(`Welcome back, ${autoLogoutSession.user.name}!`, 'success');
+    triggerRefresh();
+    return true;
+  }, [autoLogoutSession, addToast, triggerRefresh]);
 
   // Auto logout after 15 minutes of inactivity
   useEffect(() => {
@@ -171,7 +259,9 @@ export const AppProvider = ({ children }) => {
     const resetTimer = () => {
       clearTimeout(inactivityTimer);
       inactivityTimer = setTimeout(() => {
-        logout('Logged out automatically due to 15 minutes of inactivity');
+        logout('Logged out automatically due to 15 minutes of inactivity', {
+          isAutoLogout: true,
+        });
       }, INACTIVITY_TIMEOUT_MS);
     };
 
@@ -213,6 +303,8 @@ export const AppProvider = ({ children }) => {
         loginAsAdmin,
         loginAsDemo,
         logout,
+        autoLogoutSession,
+        resumeFromAutoLogout,
         isAdmin,
         currentPage,
         setCurrentPage,
