@@ -29,7 +29,7 @@ const CACHE_TTL_MS = 30 * 1000;
 const getCache = new Map();
 const inFlightRequests = new Map();
 
-const clearApiCache = () => {
+export const clearApiCache = () => {
   getCache.clear();
   inFlightRequests.clear();
 };

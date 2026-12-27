@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { clearApiCache } from '../services/api';
 import {
   Search,
   Sun,
@@ -11,6 +12,7 @@ import {
   Sparkles,
   Command,
   ChevronDown,
+  RefreshCw,
 } from 'lucide-react';
 
 export const TopNavbar = () => {
@@ -27,9 +29,20 @@ export const TopNavbar = () => {
     isAdmin,
     loginAsAdmin,
     loginAsDemo,
+    triggerRefresh,
+    addToast,
   } = useApp();
 
   const [isProfileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const handleRefreshData = () => {
+    setIsRefreshing(true);
+    clearApiCache();
+    triggerRefresh();
+    addToast('Data refreshed', 'success');
+    setTimeout(() => setIsRefreshing(false), 600);
+  };
 
   return (
     <header
@@ -63,6 +76,16 @@ export const TopNavbar = () => {
         >
           <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
           <span>AI Planner</span>
+        </button>
+
+        {/* Data Refresh Button */}
+        <button
+          onClick={handleRefreshData}
+          className="p-2.5 rounded-xl bg-[#111827]/80 border border-[#1f293d] text-slate-400 hover:text-indigo-400 hover:border-slate-600 transition-all"
+          title="Refresh data"
+          aria-label="Refresh data"
+        >
+          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-indigo-400' : ''}`} />
         </button>
 
         {/* Theme Toggle Switch */}
