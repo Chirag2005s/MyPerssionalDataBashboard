@@ -19,6 +19,7 @@ import {
   Sparkles,
   Shield,
   Crown,
+  Briefcase,
 } from 'lucide-react';
 
 export const Sidebar = () => {
@@ -37,6 +38,7 @@ export const Sidebar = () => {
     { id: 'tasks', label: 'Tasks', icon: CheckSquare },
     { id: 'calendar', label: 'Calendar', icon: Calendar },
     { id: 'projects', label: 'Projects', icon: FolderGit2 },
+    { id: 'companies', label: 'Apply Companies', icon: Briefcase },
     { id: 'focus', label: 'Focus Timer', icon: Timer },
     { id: 'roadmaps', label: 'Learning Roadmaps', icon: Layers },
     { id: 'notes', label: 'Notes', icon: FileText },

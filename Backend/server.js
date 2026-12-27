@@ -95,6 +95,7 @@ app.use('/api/roadmaps', require('./routes/roadmapRoutes'));
 app.use('/api/notes', require('./routes/noteRoutes'));
 app.use('/api/analytics', require('./routes/analyticsRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/companies', require('./routes/companyRoutes'));
 app.use('/api/ai', require('./routes/aiRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 

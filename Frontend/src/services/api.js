@@ -1,5 +1,9 @@
 // Unified DevFlow API Client
-const BASE_URL = 'https://myperssionaldatabashboard.onrender.com/api';
+const BASE_URL =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? '/api'
+    : 'https://myperssionaldatabashboard.onrender.com/api';
 
 const getHeaders = () => {
   const token = localStorage.getItem('devflow_token');
@@ -20,257 +24,328 @@ const handleResponse = async (response) => {
   return data;
 };
 
+// Lightweight in-memory GET cache & in-flight deduplication for fast page switching
+const CACHE_TTL_MS = 30 * 1000;
+const getCache = new Map();
+const inFlightRequests = new Map();
+
+const clearApiCache = () => {
+  getCache.clear();
+  inFlightRequests.clear();
+};
+
+const cachedFetch = (url, options = {}) => {
+  const method = (options.method || 'GET').toUpperCase();
+  if (method !== 'GET') {
+    clearApiCache();
+    return fetch(url, options).then(handleResponse);
+  }
+
+  const token = localStorage.getItem('devflow_token') || '';
+  const cacheKey = `${token}:${url}`;
+  const cached = getCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+    return Promise.resolve(cached.data);
+  }
+
+  if (inFlightRequests.has(cacheKey)) {
+    return inFlightRequests.get(cacheKey);
+  }
+
+  const reqPromise = fetch(url, options)
+    .then(handleResponse)
+    .then((data) => {
+      getCache.set(cacheKey, { data, ts: Date.now() });
+      inFlightRequests.delete(cacheKey);
+      return data;
+    })
+    .catch((err) => {
+      inFlightRequests.delete(cacheKey);
+      throw err;
+    });
+
+  inFlightRequests.set(cacheKey, reqPromise);
+  return reqPromise;
+};
+
 export const api = {
   // Auth
   auth: {
-    login: (credentials) =>
-      fetch(`${BASE_URL}/auth/login`, {
+    login: (credentials) => {
+      clearApiCache();
+      return fetch(`${BASE_URL}/auth/login`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(credentials),
-      }).then(handleResponse),
-    register: (userData) =>
-      fetch(`${BASE_URL}/auth/register`, {
+      }).then(handleResponse);
+    },
+    register: (userData) => {
+      clearApiCache();
+      return fetch(`${BASE_URL}/auth/register`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(userData),
-      }).then(handleResponse),
-    logout: () =>
-      fetch(`${BASE_URL}/auth/logout`, {
+      }).then(handleResponse);
+    },
+    logout: () => {
+      clearApiCache();
+      return fetch(`${BASE_URL}/auth/logout`, {
         method: 'POST',
         headers: getHeaders(),
-      }).then(handleResponse),
-    demoLogin: () =>
-      fetch(`${BASE_URL}/auth/demo`, {
+      }).then(handleResponse);
+    },
+    demoLogin: () => {
+      clearApiCache();
+      return fetch(`${BASE_URL}/auth/demo`, {
         method: 'POST',
         headers: getHeaders(),
-      }).then(handleResponse),
-    demoAdminLogin: () =>
-      fetch(`${BASE_URL}/auth/demo-admin`, {
+      }).then(handleResponse);
+    },
+    demoAdminLogin: () => {
+      clearApiCache();
+      return fetch(`${BASE_URL}/auth/demo-admin`, {
         method: 'POST',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }).then(handleResponse);
+    },
     getMe: () =>
-      fetch(`${BASE_URL}/auth/me`, {
+      cachedFetch(`${BASE_URL}/auth/me`, {
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
     updateProfile: (profileData) =>
-      fetch(`${BASE_URL}/auth/profile`, {
+      cachedFetch(`${BASE_URL}/auth/profile`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(profileData),
-      }).then(handleResponse),
+      }),
   },
 
   // Admin
   admin: {
     getUsers: () =>
-      fetch(`${BASE_URL}/admin/users`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/admin/users`, { headers: getHeaders() }),
     addUser: (userData) =>
-      fetch(`${BASE_URL}/admin/users`, {
+      cachedFetch(`${BASE_URL}/admin/users`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(userData),
-      }).then(handleResponse),
+      }),
     updateRole: (id, data) =>
-      fetch(`${BASE_URL}/admin/users/${id}/role`, {
+      cachedFetch(`${BASE_URL}/admin/users/${id}/role`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(data),
-      }).then(handleResponse),
+      }),
     deleteUser: (id) =>
-      fetch(`${BASE_URL}/admin/users/${id}`, {
+      cachedFetch(`${BASE_URL}/admin/users/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
     getStats: () =>
-      fetch(`${BASE_URL}/admin/stats`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/admin/stats`, { headers: getHeaders() }),
   },
 
   // Tasks
   tasks: {
     getTasks: (params = {}) => {
       const query = new URLSearchParams(params).toString();
-      return fetch(`${BASE_URL}/tasks?${query}`, { headers: getHeaders() }).then(handleResponse);
+      return cachedFetch(`${BASE_URL}/tasks?${query}`, { headers: getHeaders() });
     },
     createTask: (taskData) =>
-      fetch(`${BASE_URL}/tasks`, {
+      cachedFetch(`${BASE_URL}/tasks`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(taskData),
-      }).then(handleResponse),
+      }),
     updateTask: (id, updates) =>
-      fetch(`${BASE_URL}/tasks/${id}`, {
+      cachedFetch(`${BASE_URL}/tasks/${id}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updates),
-      }).then(handleResponse),
+      }),
     deleteTask: (id) =>
-      fetch(`${BASE_URL}/tasks/${id}`, {
+      cachedFetch(`${BASE_URL}/tasks/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
     bulkUpdate: (data) =>
-      fetch(`${BASE_URL}/tasks/bulk`, {
+      cachedFetch(`${BASE_URL}/tasks/bulk`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(data),
-      }).then(handleResponse),
+      }),
   },
 
   // Schedule
   schedule: {
     getSchedule: (dateOrRange) => {
       if (typeof dateOrRange === 'string' && dateOrRange) {
-        return fetch(`${BASE_URL}/schedule?date=${dateOrRange}`, { headers: getHeaders() }).then(
-          handleResponse
-        );
+        return cachedFetch(`${BASE_URL}/schedule?date=${dateOrRange}`, { headers: getHeaders() });
       }
       if (dateOrRange && typeof dateOrRange === 'object') {
         const query = new URLSearchParams(dateOrRange).toString();
-        return fetch(`${BASE_URL}/schedule?${query}`, { headers: getHeaders() }).then(
-          handleResponse
-        );
+        return cachedFetch(`${BASE_URL}/schedule?${query}`, { headers: getHeaders() });
       }
-      return fetch(`${BASE_URL}/schedule`, { headers: getHeaders() }).then(handleResponse);
+      return cachedFetch(`${BASE_URL}/schedule`, { headers: getHeaders() });
     },
     createEvent: (eventData) =>
-      fetch(`${BASE_URL}/schedule`, {
+      cachedFetch(`${BASE_URL}/schedule`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(eventData),
-      }).then(handleResponse),
+      }),
     updateEvent: (id, updates) =>
-      fetch(`${BASE_URL}/schedule/${id}`, {
+      cachedFetch(`${BASE_URL}/schedule/${id}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updates),
-      }).then(handleResponse),
+      }),
     deleteEvent: (id) =>
-      fetch(`${BASE_URL}/schedule/${id}`, {
+      cachedFetch(`${BASE_URL}/schedule/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
   },
 
   // Projects
   projects: {
     getProjects: () =>
-      fetch(`${BASE_URL}/projects`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/projects`, { headers: getHeaders() }),
     createProject: (data) =>
-      fetch(`${BASE_URL}/projects`, {
+      cachedFetch(`${BASE_URL}/projects`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(data),
-      }).then(handleResponse),
+      }),
     getProjectById: (id) =>
-      fetch(`${BASE_URL}/projects/${id}`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/projects/${id}`, { headers: getHeaders() }),
     updateProject: (id, updates) =>
-      fetch(`${BASE_URL}/projects/${id}`, {
+      cachedFetch(`${BASE_URL}/projects/${id}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updates),
-      }).then(handleResponse),
+      }),
     deleteProject: (id) =>
-      fetch(`${BASE_URL}/projects/${id}`, {
+      cachedFetch(`${BASE_URL}/projects/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
   },
 
   // Focus Sessions
   focus: {
     getSessions: (params = {}) => {
       const query = new URLSearchParams(params).toString();
-      return fetch(`${BASE_URL}/focus-sessions?${query}`, { headers: getHeaders() }).then(
-        handleResponse
-      );
+      return cachedFetch(`${BASE_URL}/focus-sessions?${query}`, { headers: getHeaders() });
     },
     recordSession: (data) =>
-      fetch(`${BASE_URL}/focus-sessions`, {
+      cachedFetch(`${BASE_URL}/focus-sessions`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(data),
-      }).then(handleResponse),
+      }),
     getFocusStats: () =>
-      fetch(`${BASE_URL}/focus-sessions/stats`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/focus-sessions/stats`, { headers: getHeaders() }),
   },
 
   // Roadmaps
   roadmaps: {
     getRoadmaps: () =>
-      fetch(`${BASE_URL}/roadmaps`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/roadmaps`, { headers: getHeaders() }),
     createRoadmap: (data) =>
-      fetch(`${BASE_URL}/roadmaps`, {
+      cachedFetch(`${BASE_URL}/roadmaps`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(data),
-      }).then(handleResponse),
+      }),
     updateRoadmap: (id, updates) =>
-      fetch(`${BASE_URL}/roadmaps/${id}`, {
+      cachedFetch(`${BASE_URL}/roadmaps/${id}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updates),
-      }).then(handleResponse),
+      }),
     deleteRoadmap: (id) =>
-      fetch(`${BASE_URL}/roadmaps/${id}`, {
+      cachedFetch(`${BASE_URL}/roadmaps/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
   },
 
   // Notes
   notes: {
     getNotes: (params = {}) => {
       const query = new URLSearchParams(params).toString();
-      return fetch(`${BASE_URL}/notes?${query}`, { headers: getHeaders() }).then(handleResponse);
+      return cachedFetch(`${BASE_URL}/notes?${query}`, { headers: getHeaders() });
     },
     createNote: (data) =>
-      fetch(`${BASE_URL}/notes`, {
+      cachedFetch(`${BASE_URL}/notes`, {
         method: 'POST',
         headers: getHeaders(),
         body: JSON.stringify(data),
-      }).then(handleResponse),
+      }),
     updateNote: (id, updates) =>
-      fetch(`${BASE_URL}/notes/${id}`, {
+      cachedFetch(`${BASE_URL}/notes/${id}`, {
         method: 'PATCH',
         headers: getHeaders(),
         body: JSON.stringify(updates),
-      }).then(handleResponse),
+      }),
     deleteNote: (id) =>
-      fetch(`${BASE_URL}/notes/${id}`, {
+      cachedFetch(`${BASE_URL}/notes/${id}`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
   },
 
   // Analytics
   analytics: {
     getOverviewStats: () =>
-      fetch(`${BASE_URL}/analytics/overview`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/analytics/overview`, { headers: getHeaders() }),
     getWeeklyAnalytics: () =>
-      fetch(`${BASE_URL}/analytics/weekly`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/analytics/weekly`, { headers: getHeaders() }),
   },
 
   // Notifications
   notifications: {
     getNotifications: () =>
-      fetch(`${BASE_URL}/notifications`, { headers: getHeaders() }).then(handleResponse),
+      cachedFetch(`${BASE_URL}/notifications`, { headers: getHeaders() }),
     markAsRead: (id) =>
-      fetch(`${BASE_URL}/notifications/${id}/read`, {
+      cachedFetch(`${BASE_URL}/notifications/${id}/read`, {
         method: 'PATCH',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
     markAllAsRead: () =>
-      fetch(`${BASE_URL}/notifications/read-all`, {
+      cachedFetch(`${BASE_URL}/notifications/read-all`, {
         method: 'PATCH',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
     clearNotifications: () =>
-      fetch(`${BASE_URL}/notifications`, {
+      cachedFetch(`${BASE_URL}/notifications`, {
         method: 'DELETE',
         headers: getHeaders(),
-      }).then(handleResponse),
+      }),
+  },
+
+  // Company Applications
+  companies: {
+    getCompanies: () =>
+      cachedFetch(`${BASE_URL}/companies`, { headers: getHeaders() }),
+    createCompany: (data) =>
+      cachedFetch(`${BASE_URL}/companies`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(data),
+      }),
+    updateCompany: (id, updates) =>
+      cachedFetch(`${BASE_URL}/companies/${id}`, {
+        method: 'PATCH',
+        headers: getHeaders(),
+        body: JSON.stringify(updates),
+      }),
+    deleteCompany: (id) =>
+      cachedFetch(`${BASE_URL}/companies/${id}`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+      }),
   },
 
   // AI Daily Planner

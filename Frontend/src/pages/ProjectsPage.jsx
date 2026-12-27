@@ -48,6 +48,7 @@ export const ProjectsPage = () => {
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [editingProjectId, setEditingProjectId] = useState(null);
   const [formStage, setFormStage] = useState(1); // 1 | 2 | 3
+  const [saving, setSaving] = useState(false);
   const [newProject, setNewProject] = useState(INITIAL_PROJECT_FORM);
   const [milestoneInput, setMilestoneInput] = useState('');
   const [checklistInput, setChecklistInput] = useState('');
@@ -57,14 +58,15 @@ export const ProjectsPage = () => {
     try {
       const res = await api.projects.getProjects();
       if (res?.projects) {
-        setProjects(res.projects);
-        if (res.projects.length === 0) {
+        const uniqueProjects = Array.from(
+          new Map(res.projects.map((p) => [p._id, p])).values()
+        );
+        setProjects(uniqueProjects);
+        if (uniqueProjects.length === 0) {
           setSelectedProject(null);
-        } else if (!selectedProject) {
-          setSelectedProject(res.projects[0]);
-        } else {
-          const updated = res.projects.find((p) => p._id === selectedProject._id);
-          setSelectedProject(updated || res.projects[0]);
+        } else if (selectedProject) {
+          const updated = uniqueProjects.find((p) => p._id === selectedProject._id);
+          setSelectedProject(updated || null);
         }
       }
     } catch (err) {
@@ -120,12 +122,18 @@ export const ProjectsPage = () => {
 
   const handleSaveProject = async (e) => {
     e.preventDefault();
+    if (formStage < 3) {
+      handleNextStage();
+      return;
+    }
+    if (saving) return;
     if (!newProject.name.trim()) {
       setFormStage(1);
       addToast('Project name is required', 'error');
       return;
     }
 
+    setSaving(true);
     try {
       const payload = {
         ...newProject,
@@ -147,10 +155,11 @@ export const ProjectsPage = () => {
       setEditingProjectId(null);
       setFormStage(1);
       setNewProject(INITIAL_PROJECT_FORM);
-      fetchProjects();
       triggerRefresh();
     } catch (err) {
       addToast(err.message, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -212,7 +221,9 @@ export const ProjectsPage = () => {
           return (
             <div
               key={proj._id}
-              onClick={() => setSelectedProject(proj)}
+              onClick={() =>
+                setSelectedProject(isSelected ? null : proj)
+              }
               className={`p-5 rounded-3xl border transition-all cursor-pointer space-y-4 shadow-lg ${
                 isSelected
                   ? 'bg-[#151f35] border-indigo-500/60 ring-2 ring-indigo-500/30'
@@ -339,6 +350,14 @@ export const ProjectsPage = () => {
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedProject(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                title="Close Details"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -845,9 +864,16 @@ export const ProjectsPage = () => {
                   ) : (
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold shadow-md"
+                      disabled={saving}
+                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold shadow-md"
                     >
-                      {editingProjectId ? 'Save Changes' : 'Create Project'}
+                      {saving
+                        ? editingProjectId
+                          ? 'Saving...'
+                          : 'Creating...'
+                        : editingProjectId
+                        ? 'Save Changes'
+                        : 'Create Project'}
                     </button>
                   )}
                 </div>

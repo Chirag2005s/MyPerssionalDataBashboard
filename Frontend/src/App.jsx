@@ -20,6 +20,7 @@ import { AnalyticsPage } from './pages/AnalyticsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { CompaniesPage } from './pages/CompaniesPage';
 import { LoginPage } from './pages/LoginPage';
 
 const MainContent = () => {
@@ -37,6 +38,8 @@ const MainContent = () => {
         return <CalendarPage />;
       case 'projects':
         return <ProjectsPage />;
+      case 'companies':
+        return <CompaniesPage />;
       case 'focus':
         return <FocusTimerPage />;
       case 'roadmaps':
@@ -93,7 +96,12 @@ const MainContent = () => {
               Loading your workspace...
             </div>
           ) : (
-            renderPage()
+            <div
+              key={currentPage}
+              className="page-transition"
+            >
+              {renderPage()}
+            </div>
           )}
         </div>
       </main>
