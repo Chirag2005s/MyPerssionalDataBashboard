@@ -1,5 +1,14 @@
 const CompanyApplication = require('../models/CompanyApplication');
 
+const ALLOWED_PLATFORMS = [
+  'Unstop',
+  'LinkedIn',
+  'Internshala',
+  'Naukri.com',
+  'Company Website',
+  'Other',
+];
+
 // @desc Get all company applications for authenticated user
 // @route GET /api/companies
 exports.getCompanies = async (req, res, next) => {
@@ -23,7 +32,7 @@ exports.getCompanies = async (req, res, next) => {
 // @route POST /api/companies
 exports.createCompany = async (req, res, next) => {
   try {
-    const { companyName, websiteUrl, applyDate } = req.body;
+    const { companyName, websiteUrl, platform, applyDate } = req.body;
 
     if (!companyName || !companyName.trim()) {
       return res.status(400).json({
@@ -47,10 +56,14 @@ exports.createCompany = async (req, res, next) => {
       });
     }
 
+    const safePlatform =
+      platform && ALLOWED_PLATFORMS.includes(platform) ? platform : 'Company Website';
+
     const company = await CompanyApplication.create({
       userId: req.user._id,
       companyName: companyName.trim(),
       websiteUrl: trimmedUrl,
+      platform: safePlatform,
       applyDate: new Date(applyDate),
     });
 
@@ -88,6 +101,16 @@ exports.updateCompany = async (req, res, next) => {
         });
       }
       updates.websiteUrl = trimmedUrl;
+    }
+
+    if (req.body.platform !== undefined) {
+      if (!ALLOWED_PLATFORMS.includes(req.body.platform)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid apply platform selected',
+        });
+      }
+      updates.platform = req.body.platform;
     }
 
     if (req.body.applyDate !== undefined) {

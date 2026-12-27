@@ -18,6 +18,12 @@ const companyApplicationSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    platform: {
+      type: String,
+      enum: ['Unstop', 'LinkedIn', 'Internshala', 'Naukri.com', 'Company Website', 'Other'],
+      default: 'Company Website',
+      trim: true,
+    },
     applyDate: {
       type: Date,
       required: [true, 'Apply date is required'],

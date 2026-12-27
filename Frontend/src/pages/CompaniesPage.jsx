@@ -20,9 +20,19 @@ const getTodayDateStr = () => {
   ).padStart(2, '0')}`;
 };
 
+const APPLY_PLATFORMS = [
+  'Unstop',
+  'LinkedIn',
+  'Internshala',
+  'Naukri.com',
+  'Company Website',
+  'Other',
+];
+
 const INITIAL_FORM = {
   companyName: '',
   websiteUrl: '',
+  platform: 'LinkedIn',
   applyDate: getTodayDateStr(),
 };
 
@@ -70,6 +80,7 @@ export const CompaniesPage = () => {
     setFormData({
       companyName: '',
       websiteUrl: '',
+      platform: 'LinkedIn',
       applyDate: getTodayDateStr(),
     });
     setModalOpen(true);
@@ -80,6 +91,7 @@ export const CompaniesPage = () => {
     setFormData({
       companyName: company.companyName || '',
       websiteUrl: company.websiteUrl || '',
+      platform: company.platform || 'Company Website',
       applyDate: company.applyDate
         ? new Date(company.applyDate).toISOString().split('T')[0]
         : getTodayDateStr(),
@@ -114,6 +126,7 @@ export const CompaniesPage = () => {
       const payload = {
         companyName: trimmedName,
         websiteUrl: trimmedUrl,
+        platform: formData.platform,
         applyDate: formData.applyDate,
       };
 
@@ -152,7 +165,8 @@ export const CompaniesPage = () => {
     if (!q) return true;
     return (
       c.companyName?.toLowerCase().includes(q) ||
-      c.websiteUrl?.toLowerCase().includes(q)
+      c.websiteUrl?.toLowerCase().includes(q) ||
+      c.platform?.toLowerCase().includes(q)
     );
   });
 
@@ -232,6 +246,7 @@ export const CompaniesPage = () => {
               <thead>
                 <tr className="text-slate-400 font-bold uppercase tracking-wider border-b border-slate-800">
                   <th className="pb-3 pl-2">Company Name</th>
+                  <th className="pb-3">Platform</th>
                   <th className="pb-3">Website URL</th>
                   <th className="pb-3">Apply Date</th>
                   <th className="pb-3 text-right pr-2">Actions</th>
@@ -242,6 +257,11 @@ export const CompaniesPage = () => {
                   <tr key={company._id} className="hover:bg-[#151f33] transition-colors">
                     <td className="py-3.5 pl-2 font-semibold text-white">
                       {company.companyName}
+                    </td>
+                    <td className="py-3.5">
+                      <span className="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 whitespace-nowrap">
+                        {company.platform || 'Company Website'}
+                      </span>
                     </td>
                     <td className="py-3.5">
                       {company.websiteUrl ? (
@@ -334,6 +354,23 @@ export const CompaniesPage = () => {
                   placeholder="e.g. Google, Microsoft, TCS"
                   className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">
+                  Apply Platform
+                </label>
+                <select
+                  value={formData.platform}
+                  onChange={(e) => setFormData({ ...formData, platform: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-slate-200 focus:outline-none focus:border-indigo-500"
+                >
+                  {APPLY_PLATFORMS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div>
