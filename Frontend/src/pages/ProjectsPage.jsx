@@ -105,16 +105,16 @@ export const ProjectsPage = () => {
       deadline: proj.deadline ? new Date(proj.deadline).toISOString().split('T')[0] : '',
       milestones: Array.isArray(proj.milestones)
         ? proj.milestones.map((m) => ({
-            title: m.title,
-            completed: Boolean(m.completed),
-            dueDate: m.dueDate || undefined,
-          }))
+          title: m.title,
+          completed: Boolean(m.completed),
+          dueDate: m.dueDate || undefined,
+        }))
         : [],
       checklist: Array.isArray(proj.checklist)
         ? proj.checklist.map((c) => ({
-            item: c.item,
-            completed: Boolean(c.completed),
-          }))
+          item: c.item,
+          completed: Boolean(c.completed),
+        }))
         : [],
     });
     setCreateOpen(true);
@@ -214,89 +214,109 @@ export const ProjectsPage = () => {
       </div>
 
       {/* Projects Grid Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {projects.map((proj) => {
-          const isSelected = selectedProject?._id === proj._id;
+      {loading ? (
+        <div className="p-10 rounded-3xl bg-[#111828] border border-[#1e273d] text-center text-xs text-slate-400">
+          Loading projects...
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="p-12 rounded-3xl bg-[#111828] border border-[#1e273d] shadow-xl text-center space-y-3">
+          <FolderGit2 className="w-12 h-12 text-slate-600 mx-auto" />
+          <h3 className="text-base font-bold text-white">No projects yet</h3>
+          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+            Create your first developer project to track milestones, bugs, tech stack, and deployment checklists.
+          </p>
+          {/* <button
+            onClick={openCreateModal}
+            className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Project</span>
+          </button> */}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {projects.map((proj) => {
+            const isSelected = selectedProject?._id === proj._id;
 
-          return (
-            <div
-              key={proj._id}
-              onClick={() =>
-                setSelectedProject(isSelected ? null : proj)
-              }
-              className={`p-5 rounded-3xl border transition-all cursor-pointer space-y-4 shadow-lg ${
-                isSelected
+            return (
+              <div
+                key={proj._id}
+                onClick={() =>
+                  setSelectedProject(isSelected ? null : proj)
+                }
+                className={`p-5 rounded-3xl border transition-all cursor-pointer space-y-4 shadow-lg ${isSelected
                   ? 'bg-[#151f35] border-indigo-500/60 ring-2 ring-indigo-500/30'
                   : 'bg-[#111828] border-[#1e273d] hover:border-slate-700'
-              }`}
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex items-center gap-3">
+                  }`}
+              >
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-md"
+                      style={{ backgroundColor: proj.color || '#6366f1' }}
+                    >
+                      {proj.name.substring(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-white">{proj.name}</h3>
+                      <p className="text-[11px] text-slate-400">{proj.status}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-xs font-bold text-indigo-300 mr-1">
+                      {proj.stats?.progressPercentage ?? 50}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEditModal(proj);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                      title="Edit Project"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteProject(proj);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      title="Delete Project"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <p className="text-xs text-slate-300 line-clamp-2">{proj.description}</p>
+
+                {/* Progress Bar */}
+                <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
                   <div
-                    className="w-10 h-10 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-md"
-                    style={{ backgroundColor: proj.color || '#6366f1' }}
-                  >
-                    {proj.name.substring(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-white">{proj.name}</h3>
-                    <p className="text-[11px] text-slate-400">{proj.status}</p>
-                  </div>
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
+                    style={{ width: `${proj.stats?.progressPercentage ?? 50}%` }}
+                  ></div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-bold text-indigo-300 mr-1">
-                    {proj.stats?.progressPercentage ?? 50}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditModal(proj);
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                    title="Edit Project"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteProject(proj);
-                    }}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                    title="Delete Project"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+
+                {/* Tech Stack Pills */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {proj.techStack?.slice(0, 4).map((tech, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-800 text-slate-300"
+                    >
+                      {tech}
+                    </span>
+                  ))}
                 </div>
               </div>
-
-              <p className="text-xs text-slate-300 line-clamp-2">{proj.description}</p>
-
-              {/* Progress Bar */}
-              <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
-                  style={{ width: `${proj.stats?.progressPercentage ?? 50}%` }}
-                ></div>
-              </div>
-
-              {/* Tech Stack Pills */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {proj.techStack?.slice(0, 4).map((tech, i) => (
-                  <span
-                    key={i}
-                    className="px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-800 text-slate-300"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Selected Project Deep Dive Workspace */}
       {selectedProject && (
@@ -383,14 +403,12 @@ export const ProjectsPage = () => {
                       className="p-3 rounded-xl bg-[#141d31] border border-[#202b43] flex items-center gap-3 text-xs"
                     >
                       <CheckCircle2
-                        className={`w-4 h-4 shrink-0 ${
-                          m.completed ? 'text-emerald-400' : 'text-slate-600'
-                        }`}
+                        className={`w-4 h-4 shrink-0 ${m.completed ? 'text-emerald-400' : 'text-slate-600'
+                          }`}
                       />
                       <span
-                        className={`font-semibold ${
-                          m.completed ? 'line-through text-slate-500' : 'text-slate-200'
-                        }`}
+                        className={`font-semibold ${m.completed ? 'line-through text-slate-500' : 'text-slate-200'
+                          }`}
                       >
                         {m.title}
                       </span>
@@ -421,9 +439,8 @@ export const ProjectsPage = () => {
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-slate-200">{b.title}</span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                            b.severity === 'High' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-400'
-                          }`}
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded ${b.severity === 'High' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-800 text-slate-400'
+                            }`}
                         >
                           {b.severity}
                         </span>
@@ -452,18 +469,16 @@ export const ProjectsPage = () => {
                       className="p-3 rounded-xl bg-[#141d31] border border-[#202b43] flex items-center gap-3 text-xs"
                     >
                       <span
-                        className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${
-                          item.completed
-                            ? 'bg-emerald-500 border-emerald-400 text-white font-bold'
-                            : 'border-slate-600'
-                        }`}
+                        className={`w-3.5 h-3.5 rounded flex items-center justify-center border text-[9px] ${item.completed
+                          ? 'bg-emerald-500 border-emerald-400 text-white font-bold'
+                          : 'border-slate-600'
+                          }`}
                       >
                         {item.completed && '✓'}
                       </span>
                       <span
-                        className={`font-medium ${
-                          item.completed ? 'text-slate-400 line-through' : 'text-slate-200'
-                        }`}
+                        className={`font-medium ${item.completed ? 'text-slate-400 line-through' : 'text-slate-200'
+                          }`}
                       >
                         {item.item}
                       </span>
@@ -524,13 +539,12 @@ export const ProjectsPage = () => {
                       }
                       setFormStage(s.step);
                     }}
-                    className={`py-2 px-2 rounded-xl border font-semibold transition-all flex items-center justify-center gap-1.5 ${
-                      isActive
-                        ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
-                        : isDone
+                    className={`py-2 px-2 rounded-xl border font-semibold transition-all flex items-center justify-center gap-1.5 ${isActive
+                      ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
+                      : isDone
                         ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                         : 'bg-[#151f33] border-slate-800 text-slate-400 hover:text-slate-200'
-                    }`}
+                      }`}
                   >
                     <span className="font-mono">{s.step}.</span>
                     <span>{s.label}</span>
@@ -588,9 +602,8 @@ export const ProjectsPage = () => {
                           key={hex}
                           type="button"
                           onClick={() => setNewProject({ ...newProject, color: hex })}
-                          className={`w-7 h-7 rounded-lg transition-all ${
-                            newProject.color === hex ? 'ring-2 ring-white scale-110' : 'opacity-70 hover:opacity-100'
-                          }`}
+                          className={`w-7 h-7 rounded-lg transition-all ${newProject.color === hex ? 'ring-2 ring-white scale-110' : 'opacity-70 hover:opacity-100'
+                            }`}
                           style={{ backgroundColor: hex }}
                           title={hex}
                         />
@@ -872,8 +885,8 @@ export const ProjectsPage = () => {
                           ? 'Saving...'
                           : 'Creating...'
                         : editingProjectId
-                        ? 'Save Changes'
-                        : 'Create Project'}
+                          ? 'Save Changes'
+                          : 'Create Project'}
                     </button>
                   )}
                 </div>
