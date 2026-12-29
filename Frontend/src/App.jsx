@@ -15,7 +15,6 @@ import { CalendarPage } from './pages/CalendarPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { FocusTimerPage } from './pages/FocusTimerPage';
 import { RoadmapsPage } from './pages/RoadmapsPage';
-import { NotesPage } from './pages/NotesPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -44,8 +43,6 @@ const MainContent = () => {
         return <FocusTimerPage />;
       case 'roadmaps':
         return <RoadmapsPage />;
-      case 'notes':
-        return <NotesPage />;
       case 'analytics':
         return <AnalyticsPage />;
       case 'notifications':
