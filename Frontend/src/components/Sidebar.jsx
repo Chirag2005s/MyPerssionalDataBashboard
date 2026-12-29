@@ -29,6 +29,7 @@ export const Sidebar = () => {
     setSidebarCollapsed,
     setAiModalOpen,
     isAdmin,
+    unreadCount,
   } = useApp();
 
   const navItems = [
@@ -41,7 +42,12 @@ export const Sidebar = () => {
     { id: 'focus', label: 'Focus Timer', icon: Timer },
     { id: 'roadmaps', label: 'Learning Roadmaps', icon: Layers },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'notifications', label: 'Notifications', icon: Bell, badge: 3 },
+    {
+      id: 'notifications',
+      label: 'Notifications',
+      icon: Bell,
+      badge: unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : null,
+    },
     { id: 'settings', label: 'Settings', icon: Settings },
     { id: 'admin-dashboard', label: 'Admin Panel', icon: Shield, adminBadge: true },
   ];

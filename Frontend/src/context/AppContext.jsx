@@ -18,6 +18,7 @@ export const AppProvider = ({ children }) => {
   const [isQuickAddOpen, setQuickAddOpen] = useState(false);
   const [isAuthModalOpen, setAuthModalOpen] = useState(false);
   const [activeFocusTask, setActiveFocusTask] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loadingUser, setLoadingUser] = useState(true);
   const [autoLogoutSession, setAutoLogoutSession] = useState(() => {
     try {
@@ -77,6 +78,26 @@ export const AppProvider = ({ children }) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  // Keep notification badge synced with real MongoDB unread count
+  useEffect(() => {
+    if (!user) {
+      setUnreadCount(0);
+      return;
+    }
+    let cancelled = false;
+    api.notifications
+      .getNotifications()
+      .then((res) => {
+        if (!cancelled && typeof res?.unreadCount === 'number') {
+          setUnreadCount(res.unreadCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refreshKey]);
 
   // Initial user auth load
   useEffect(() => {
@@ -327,6 +348,8 @@ export const AppProvider = ({ children }) => {
         setAuthModalOpen,
         activeFocusTask,
         setActiveFocusTask,
+        unreadCount,
+        setUnreadCount,
         loadingUser,
       }}
     >

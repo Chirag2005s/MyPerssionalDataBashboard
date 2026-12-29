@@ -13,10 +13,9 @@ import {
 } from 'lucide-react';
 
 export const NotificationsPage = () => {
-  const { addToast, triggerRefresh, refreshKey, setCurrentPage } = useApp();
+  const { addToast, triggerRefresh, refreshKey, unreadCount, setUnreadCount } = useApp();
 
   const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // 'all' | 'unread'
 
