@@ -19,6 +19,26 @@ const formatDateStr = (year, month, day) => {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 };
 
+const getMeetingTimingStatus = (ev, now) => {
+  const todayStr = formatDateStr(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!ev?.date) return 'upcoming';
+  if (ev.date < todayStr) return 'past';
+  if (ev.date === todayStr) {
+    const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes()
+    ).padStart(2, '0')}`;
+    if (ev.endTime && ev.endTime <= nowTime) return 'past';
+    return 'today';
+  }
+  return 'upcoming';
+};
+
+const getTimingBadgeStyle = (timing) => {
+  if (timing === 'past') return 'bg-slate-700/50 text-slate-400 border-slate-600/50';
+  if (timing === 'today') return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+  return 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+};
+
 const getEventStyle = (category) => {
   switch (category) {
     case 'Meeting':
@@ -308,25 +328,28 @@ export const CalendarPage = () => {
 
                 {/* Real Events / Meetings inside Day cell */}
                 <div className="space-y-1">
-                  {dayEvents.map((ev) => (
-                    <button
-                      type="button"
-                      key={ev._id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedEvent(ev);
-                      }}
-                      className={`w-full text-left px-1.5 py-1 rounded text-[10px] font-semibold truncate border flex items-center gap-1 hover:brightness-125 transition-all ${getEventStyle(
-                        ev.category
-                      )}`}
-                      title={`${ev.startTime} - ${ev.endTime} ${ev.title}`}
-                    >
-                      {ev.meetingLink && <Video className="w-2.5 h-2.5 shrink-0" />}
-                      <span className="truncate">
-                        {ev.startTime} {ev.title}
-                      </span>
-                    </button>
-                  ))}
+                  {dayEvents.map((ev) => {
+                    const isPast = getMeetingTimingStatus(ev, today) === 'past';
+                    return (
+                      <button
+                        type="button"
+                        key={ev._id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedEvent(ev);
+                        }}
+                        className={`w-full text-left px-1.5 py-1 rounded text-[10px] font-semibold truncate border flex items-center gap-1 transition-all ${
+                          isPast ? 'opacity-50 line-through' : 'hover:brightness-125'
+                        } ${getEventStyle(ev.category)}`}
+                        title={`${ev.startTime} - ${ev.endTime} ${ev.title}${isPast ? ' (Past)' : ''}`}
+                      >
+                        {ev.meetingLink && <Video className="w-2.5 h-2.5 shrink-0" />}
+                        <span className="truncate">
+                          {ev.startTime} {ev.title}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -353,61 +376,89 @@ export const CalendarPage = () => {
           </p>
         ) : (
           <div className="space-y-2.5">
-            {events.map((ev) => (
-              <div
-                key={ev._id}
-                className="p-3.5 rounded-2xl bg-[#141d31] border border-[#202b43] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs hover:border-indigo-500/40 transition-colors"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-white truncate">{ev.title}</span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getEventStyle(
-                        ev.category
-                      )}`}
-                    >
-                      {ev.category}
-                    </span>
+            {events.map((ev) => {
+              const timing = getMeetingTimingStatus(ev, today);
+              const isPast = timing === 'past';
+              return (
+                <div
+                  key={ev._id}
+                  className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs transition-colors ${
+                    isPast
+                      ? 'bg-[#141d31]/50 border-slate-800/80 opacity-75'
+                      : 'bg-[#141d31] border-[#202b43] hover:border-indigo-500/40'
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`font-bold truncate ${isPast ? 'text-slate-400' : 'text-white'}`}>
+                        {ev.title}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getEventStyle(
+                          ev.category
+                        )}`}
+                      >
+                        {ev.category}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border capitalize ${getTimingBadgeStyle(
+                          timing
+                        )}`}
+                      >
+                        {timing}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 font-mono">
+                      <span>{ev.date}</span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {ev.startTime} - {ev.endTime}
+                      </span>
+                    </div>
+                    {ev.notes && <p className="text-[11px] text-slate-400">{ev.notes}</p>}
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 font-mono">
-                    <span>{ev.date}</span>
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {ev.startTime} - {ev.endTime}
-                    </span>
-                  </div>
-                  {ev.notes && <p className="text-[11px] text-slate-400">{ev.notes}</p>}
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {ev.meetingLink && (
-                    <a
-                      href={ev.meetingLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1.5 transition-colors"
+                  <div className="flex items-center gap-2 shrink-0">
+                    {ev.meetingLink &&
+                      (isPast ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="px-3 py-1.5 rounded-xl bg-slate-800/80 text-slate-500 border border-slate-700/60 font-semibold flex items-center gap-1.5 cursor-not-allowed"
+                          title="Past meetings cannot be joined"
+                        >
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>Meeting Ended</span>
+                        </button>
+                      ) : (
+                        <a
+                          href={ev.meetingLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-1.5 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Join Meeting</span>
+                        </a>
+                      ))}
+                    <button
+                      onClick={() => openEditModal(ev)}
+                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
+                      title="Edit"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Join Meeting</span>
-                    </a>
-                  )}
-                  <button
-                    onClick={() => openEditModal(ev)}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
-                    title="Edit"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteEvent(ev)}
-                    className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400"
-                    title="Delete"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteEvent(ev)}
+                      className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -555,49 +606,72 @@ export const CalendarPage = () => {
             className="w-full max-w-md rounded-3xl bg-[#0f172a] border border-[#23314d] shadow-2xl p-6 space-y-4 text-xs"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1">
-                <span
-                  className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getEventStyle(
-                    selectedEvent.category
-                  )}`}
-                >
-                  {selectedEvent.category}
-                </span>
-                <h3 className="text-lg font-bold text-white">{selectedEvent.title}</h3>
-              </div>
-              <button
-                onClick={() => setSelectedEvent(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            {(() => {
+              const selectedTiming = getMeetingTimingStatus(selectedEvent, today);
+              const isPastSelected = selectedTiming === 'past';
+              return (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getEventStyle(
+                            selectedEvent.category
+                          )}`}
+                        >
+                          {selectedEvent.category}
+                        </span>
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border capitalize ${getTimingBadgeStyle(
+                            selectedTiming
+                          )}`}
+                        >
+                          {selectedTiming}
+                        </span>
+                      </div>
+                      <h3 className="text-lg font-bold text-white">{selectedEvent.title}</h3>
+                    </div>
+                    <button
+                      onClick={() => setSelectedEvent(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
 
-            <div className="space-y-2 text-slate-300 font-mono">
-              <p>Date: {selectedEvent.date}</p>
-              <p>
-                Time: {selectedEvent.startTime} - {selectedEvent.endTime}
-              </p>
-            </div>
+                  <div className="space-y-2 text-slate-300 font-mono">
+                    <p>Date: {selectedEvent.date}</p>
+                    <p>
+                      Time: {selectedEvent.startTime} - {selectedEvent.endTime}
+                    </p>
+                  </div>
 
-            {selectedEvent.notes && (
-              <p className="text-slate-300 leading-relaxed p-3 rounded-xl bg-[#151f33] border border-slate-800">
-                {selectedEvent.notes}
-              </p>
-            )}
+                  {selectedEvent.notes && (
+                    <p className="text-slate-300 leading-relaxed p-3 rounded-xl bg-[#151f33] border border-slate-800">
+                      {selectedEvent.notes}
+                    </p>
+                  )}
 
-            {selectedEvent.meetingLink && (
-              <a
-                href={selectedEvent.meetingLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold flex items-center justify-center gap-2 shadow-md"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>Join Meeting</span>
-              </a>
-            )}
+                  {selectedEvent.meetingLink &&
+                    (isPastSelected ? (
+                      <div className="w-full py-2.5 px-4 rounded-xl bg-slate-800/80 border border-slate-700 text-slate-400 font-semibold flex items-center justify-center gap-2 cursor-not-allowed">
+                        <Clock className="w-4 h-4" />
+                        <span>Meeting Ended — Cannot Attend Past Meeting</span>
+                      </div>
+                    ) : (
+                      <a
+                        href={selectedEvent.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold flex items-center justify-center gap-2 shadow-md"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                        <span>Join Meeting</span>
+                      </a>
+                    ))}
+                </>
+              );
+            })()}
 
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
               <button
