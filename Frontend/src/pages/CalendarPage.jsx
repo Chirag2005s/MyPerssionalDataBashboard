@@ -13,6 +13,7 @@ import {
   Edit3,
   X,
   Link2,
+  Users,
 } from 'lucide-react';
 
 const formatDateStr = (year, month, day) => {
@@ -59,10 +60,11 @@ const getEventStyle = (category) => {
 };
 
 export const CalendarPage = () => {
-  const { addToast, triggerRefresh, refreshKey } = useApp();
+  const { user, addToast, triggerRefresh, refreshKey } = useApp();
   const [today, setToday] = useState(() => new Date());
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [events, setEvents] = useState([]);
+  const [shareableUsers, setShareableUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Schedule / Edit Meeting Modal State
@@ -77,7 +79,22 @@ export const CalendarPage = () => {
     endTime: '11:00',
     meetingLink: '',
     notes: '',
+    participants: [],
   });
+
+  const isEventOwner = (ev) => {
+    const ownerId = ev?.userId?._id || ev?.userId;
+    return !ownerId || String(ownerId) === String(user?._id);
+  };
+
+  useEffect(() => {
+    api.schedule
+      .getUsers()
+      .then((res) => {
+        if (res?.users) setShareableUsers(res.users);
+      })
+      .catch(() => {});
+  }, [refreshKey]);
 
   // View Event Details Modal State
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -136,6 +153,7 @@ export const CalendarPage = () => {
       endTime: '11:00',
       meetingLink: '',
       notes: '',
+      participants: [],
     });
     setModalOpen(true);
   };
@@ -151,8 +169,21 @@ export const CalendarPage = () => {
       endTime: ev.endTime || '11:00',
       meetingLink: ev.meetingLink || '',
       notes: ev.notes || '',
+      participants: Array.isArray(ev.participants)
+        ? ev.participants.map((p) => String(p._id || p))
+        : [],
     });
     setModalOpen(true);
+  };
+
+  const toggleParticipant = (userId) => {
+    const idStr = String(userId);
+    setFormData((prev) => ({
+      ...prev,
+      participants: prev.participants.includes(idStr)
+        ? prev.participants.filter((id) => id !== idStr)
+        : [...prev.participants, idStr],
+    }));
   };
 
   const handleSaveEvent = async (e) => {
@@ -407,6 +438,17 @@ export const CalendarPage = () => {
                       >
                         {timing}
                       </span>
+                      {!isEventOwner(ev) && ev.userId?.name && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                          Invited by {ev.userId.name}
+                        </span>
+                      )}
+                      {isEventOwner(ev) && ev.participants?.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/15 text-blue-300 border border-blue-500/30 inline-flex items-center gap-1">
+                          <Users className="w-2.5 h-2.5" />
+                          Shared ({ev.participants.length})
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 font-mono">
                       <span>{ev.date}</span>
@@ -441,20 +483,24 @@ export const CalendarPage = () => {
                           <span>Join Meeting</span>
                         </a>
                       ))}
-                    <button
-                      onClick={() => openEditModal(ev)}
-                      className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
-                      title="Edit"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteEvent(ev)}
-                      className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400"
-                      title="Delete"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {isEventOwner(ev) && (
+                      <>
+                        <button
+                          onClick={() => openEditModal(ev)}
+                          className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
+                          title="Edit"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteEvent(ev)}
+                          className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
@@ -575,6 +621,63 @@ export const CalendarPage = () => {
                 ></textarea>
               </div>
 
+              <div className="space-y-2">
+                <label className="block text-slate-300 font-semibold flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-indigo-400" />
+                  Invite User (visible on both calendars)
+                </label>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    if (selectedId && !formData.participants.includes(selectedId)) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        participants: [...prev.participants, selectedId],
+                      }));
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-[#151f33] border border-slate-700 text-slate-200 focus:outline-none focus:border-indigo-500"
+                >
+                  <option value="">
+                    {shareableUsers.length === 0
+                      ? 'No other users available'
+                      : 'Select a user to invite...'}
+                  </option>
+                  {shareableUsers
+                    .filter((u) => !formData.participants.includes(String(u._id)))
+                    .map((u) => (
+                      <option key={u._id} value={String(u._id)}>
+                        {u.name} ({u.email})
+                      </option>
+                    ))}
+                </select>
+
+                {formData.participants.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {formData.participants.map((pid) => {
+                      const matched = shareableUsers.find((u) => String(u._id) === String(pid));
+                      return (
+                        <span
+                          key={pid}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-200 text-[11px] font-medium"
+                        >
+                          <span>{matched ? matched.name : pid}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleParticipant(pid)}
+                            className="text-indigo-300 hover:text-rose-400 leading-none"
+                            title="Remove invitee"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -644,6 +747,19 @@ export const CalendarPage = () => {
                     <p>
                       Time: {selectedEvent.startTime} - {selectedEvent.endTime}
                     </p>
+                    {selectedEvent.userId?.name && (
+                      <p className="font-sans text-xs text-slate-400">
+                        Organizer: <span className="text-white font-semibold">{selectedEvent.userId.name}</span>
+                      </p>
+                    )}
+                    {selectedEvent.participants?.length > 0 && (
+                      <p className="font-sans text-xs text-slate-400">
+                        Shared with:{' '}
+                        <span className="text-indigo-300 font-medium">
+                          {selectedEvent.participants.map((p) => p.name || p.email).join(', ')}
+                        </span>
+                      </p>
+                    )}
                   </div>
 
                   {selectedEvent.notes && (
@@ -673,22 +789,24 @@ export const CalendarPage = () => {
               );
             })()}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
-              <button
-                onClick={() => openEditModal(selectedEvent)}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold flex items-center gap-1.5"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-              <button
-                onClick={() => handleDeleteEvent(selectedEvent)}
-                className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold flex items-center gap-1.5"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
-            </div>
+            {isEventOwner(selectedEvent) && (
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+                <button
+                  onClick={() => openEditModal(selectedEvent)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold flex items-center gap-1.5"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
+                <button
+                  onClick={() => handleDeleteEvent(selectedEvent)}
+                  className="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-semibold flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

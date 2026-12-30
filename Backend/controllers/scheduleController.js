@@ -1,4 +1,7 @@
 const ScheduleEvent = require('../models/ScheduleEvent');
+const User = require('../models/User');
+const Notification = require('../models/Notification');
+const mongoose = require('mongoose');
 
 // Helper to convert "HH:mm" to minutes from midnight
 const timeToMinutes = (timeStr) => {
@@ -30,20 +33,42 @@ const detectConflicts = (events) => {
   return conflicts;
 };
 
-// @desc Get schedule events for a specific date or date range
+// @desc Get list of users available to share/invite to a meeting
+// @route GET /api/schedule/users
+exports.getShareableUsers = async (req, res, next) => {
+  try {
+    const users = await User.find({ _id: { $ne: req.user._id } })
+      .select('name email role')
+      .sort({ name: 1 });
+
+    res.status(200).json({
+      success: true,
+      users,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc Get schedule events for a specific date or date range (own + invited meetings)
 // @route GET /api/schedule
 exports.getSchedule = async (req, res, next) => {
   try {
     const { date = new Date().toISOString().split('T')[0], startDate, endDate } = req.query;
 
-    let query = { userId: req.user._id };
+    const query = {
+      $or: [{ userId: req.user._id }, { participants: req.user._id }],
+    };
     if (startDate && endDate) {
       query.date = { $gte: startDate, $lte: endDate };
     } else {
       query.date = date;
     }
 
-    const events = await ScheduleEvent.find(query).sort({ startTime: 1 });
+    const events = await ScheduleEvent.find(query)
+      .populate('userId', 'name email')
+      .populate('participants', 'name email')
+      .sort({ startTime: 1 });
     const conflicts = detectConflicts(events);
 
     res.status(200).json({
@@ -62,7 +87,18 @@ exports.getSchedule = async (req, res, next) => {
 // @route POST /api/schedule
 exports.createEvent = async (req, res, next) => {
   try {
-    const { title, category, startTime, endTime, date, notes, meetingLink, isRecurring, linkedTaskId } = req.body;
+    const {
+      title,
+      category,
+      startTime,
+      endTime,
+      date,
+      notes,
+      meetingLink,
+      participants,
+      isRecurring,
+      linkedTaskId,
+    } = req.body;
 
     if (!title || !startTime || !endTime || !date) {
       return res.status(400).json({
@@ -86,6 +122,11 @@ exports.createEvent = async (req, res, next) => {
       });
     }
 
+    const cleanParticipants = Array.isArray(participants)
+      ? [...new Set(participants.map(String))]
+          .filter((id) => mongoose.Types.ObjectId.isValid(id) && id !== req.user._id.toString())
+      : [];
+
     const event = await ScheduleEvent.create({
       userId: req.user._id,
       title,
@@ -95,17 +136,39 @@ exports.createEvent = async (req, res, next) => {
       date,
       notes: notes || '',
       meetingLink: trimmedLink,
+      participants: cleanParticipants,
       isRecurring: !!isRecurring,
       linkedTaskId: linkedTaskId || null,
     });
 
+    // Notify invited participants
+    if (cleanParticipants.length > 0) {
+      await Notification.insertMany(
+        cleanParticipants.map((participantId) => ({
+          userId: participantId,
+          title: `Meeting Scheduled: ${title}`,
+          message: `${req.user.name} invited you on ${date} (${startTime} - ${endTime}).`,
+          type: 'reminder',
+          link: '/calendar',
+          isRead: false,
+        }))
+      );
+    }
+
     // Check if new event introduces any conflicts
-    const dayEvents = await ScheduleEvent.find({ userId: req.user._id, date }).sort({ startTime: 1 });
+    const dayEvents = await ScheduleEvent.find({
+      $or: [{ userId: req.user._id }, { participants: req.user._id }],
+      date,
+    }).sort({ startTime: 1 });
     const conflicts = detectConflicts(dayEvents);
+
+    const populatedEvent = await ScheduleEvent.findById(event._id)
+      .populate('userId', 'name email')
+      .populate('participants', 'name email');
 
     res.status(201).json({
       success: true,
-      event,
+      event: populatedEvent,
       conflicts,
       message: 'Schedule event created successfully',
     });
@@ -148,13 +211,26 @@ exports.updateEvent = async (req, res, next) => {
     const updates = { ...req.body };
     delete updates.userId;
 
+    if (updates.participants !== undefined) {
+      updates.participants = Array.isArray(updates.participants)
+        ? [...new Set(updates.participants.map(String))].filter(
+            (id) => mongoose.Types.ObjectId.isValid(id) && id !== req.user._id.toString()
+          )
+        : [];
+    }
+
     event = await ScheduleEvent.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
       updates,
       { new: true, runValidators: true }
-    );
+    )
+      .populate('userId', 'name email')
+      .populate('participants', 'name email');
 
-    const dayEvents = await ScheduleEvent.find({ userId: req.user._id, date: event.date }).sort({ startTime: 1 });
+    const dayEvents = await ScheduleEvent.find({
+      $or: [{ userId: req.user._id }, { participants: req.user._id }],
+      date: event.date,
+    }).sort({ startTime: 1 });
     const conflicts = detectConflicts(dayEvents);
 
     res.status(200).json({

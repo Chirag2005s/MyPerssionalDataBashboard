@@ -45,6 +45,12 @@ const scheduleEventSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    participants: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     isRecurring: {
       type: Boolean,
       default: false,
@@ -59,5 +65,6 @@ const scheduleEventSchema = new mongoose.Schema(
 );
 
 scheduleEventSchema.index({ userId: 1, date: 1, startTime: 1 });
+scheduleEventSchema.index({ participants: 1, date: 1 });
 
 module.exports = mongoose.model('ScheduleEvent', scheduleEventSchema);

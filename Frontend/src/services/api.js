@@ -178,6 +178,8 @@ export const api = {
 
   // Schedule
   schedule: {
+    getUsers: () =>
+      cachedFetch(`${BASE_URL}/schedule/users`, { headers: getHeaders() }),
     getSchedule: (dateOrRange) => {
       if (typeof dateOrRange === 'string' && dateOrRange) {
         return cachedFetch(`${BASE_URL}/schedule?date=${dateOrRange}`, { headers: getHeaders() });
